@@ -180,7 +180,9 @@
       S.loads.ac = n; any = true;
     }
     if (any) { got.push("loads"); S.loadsDone = true; }
-    if ((m = /(\d{1,2})\s*ساع/.exec(t))) { S.hours = +m[1]; got.push("hours"); }
+    if (/(ولا|صفر)\s*ساع|ما\s*(بتجي|بتيجي|بتوصل)/.test(t)) { S.hours = 0; got.push("hours"); }
+    else if (/ساعتين/.test(t)) { S.hours = 2; got.push("hours"); }
+    else if ((m = /(\d{1,2})\s*ساع/.exec(t))) { S.hours = +m[1]; got.push("hours"); }
     if (/(بس|فقط)\s*(ب)?(ال)?نهار|ما\s*(بدي|بدنا)\s*(ال)?ليل|مش\s*لازم\s*(ال)?ليل/.test(t)) { S.night = false; got.push("night"); }
     else if (/(^|\s)(?:ال|ب|لل)?ليل($|[\s،,.؟?])/.test(t) && !/ما\s*(بدي|بدنا)/.test(t)) { S.night = true; got.push("night"); }
     if (S.asked === "night" && S.night === null) {
@@ -223,6 +225,7 @@
   const Q = {
     gen: ["قديش أمبير اشتراك المولّد عندك؟ أو تقريباً قديش بتدفع بالشهر؟", "خبّرني، قديش أمبير اشتراكك بالمولّد؟ أو قديش بيطلع معك بالشهر؟"],
     loads: ["وشو بدّك تشغّل عالطاقة؟ براد، غسالة، سخّان، مكيّف (كم واحد)، مضخة مي؟"],
+    night2: ["بدّك النظام يكفّيك الليل كمان، ولّا النهار بس؟", "والليل؟ بدّك النظام يشغّل أجهزتك بالليل كمان؟"],
     night: ["وكهربا الدولة قديش ساعة بتجي باليوم؟ والأهم: بدّك النظام يكفّيك الليل؟"],
     area: ["وين البيت (المنطقة)؟ وفي سطح أو مساحة للألواح؟"],
     name: ["قرّبنا نخلّص 🙌 شو اسمك؟"],
@@ -233,6 +236,7 @@
     if (got.includes("amps")) a.push(`اشتراك ${S.amps} أمبير، تمام.`);
     if (got.includes("bill")) a.push(`$${S.bill} بالشهر للمولّد، يعني حوالي $${S.bill * 12} بالسنة.`);
     if (got.includes("loads")) a.push(`سجّلت: ${loadsText()}.`);
+    if (got.includes("hours")) a.push(S.hours === 0 ? "يعني كهربا الدولة معدومة عندك، والاعتماد كلّو عالمولّد." : `كهربا الدولة ${S.hours} ساعات باليوم، تمام.`);
     if (got.includes("night") && S.night) a.push("منحسب النظام يكفّي الليل.");
     if (got.includes("night") && S.night === false) a.push("تمام، نظام نهاري بس.");
     return a.join(" ");
@@ -274,7 +278,9 @@
     const a = ack(got);
     const unknown = !got.length && next === "gen" && S.asked;
     if (unknown && !/(طاقه|شمس|بيت|نظام|اشتراك|مولد|كهربا)/.test(norm(raw))) return "هيدا برّا اختصاصي 🙂 أنا هون لموضوع الطاقة الشمسية. " + Q.gen[0];
-    return (a ? a + " " : pick(["تمام 👍", "منيح.", "أكيد."]) + " ") + pick(Q[next]);
+    const q = next === "night" && (S.hoursAsked || S.hours != null) ? Q.night2 : Q[next];
+    if (next === "night") S.hoursAsked = true;
+    return (a ? a + " " : pick(["تمام 👍", "منيح.", "أكيد."]) + " ") + pick(q);
   }
 
   function finish(){
