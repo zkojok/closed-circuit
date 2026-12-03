@@ -367,11 +367,27 @@
       if (listening) { try { rec.stop(); } catch {} return; }
       if (busy) return;
       stopSpeak(); base = box.value ? box.value.trim() + " " : "";
-      rec = new SR(); rec.lang = "ar-LB"; rec.interimResults = true; rec.continuous = false;
-      rec.onresult = e => { let txt = ""; for (const r of e.results) txt += r[0].transcript; box.value = base + txt; };
-      rec.onerror = e => { setListening(false); if (e.error === "not-allowed" || e.error === "service-not-allowed") { mic.hidden = true; bubble("sys", "لازم تسمح للمتصفح يستعمل المايكروفون."); } };
-      rec.onend = () => { const was = listening; setListening(false); if (was && box.value.trim()) send(); };
-      try { rec.start(); setListening(true); } catch { setListening(false); }
+      const go = lang => {
+        rec = new SR(); rec.lang = lang; rec.interimResults = true; rec.continuous = false;
+        let failed = false;
+        rec.onresult = e => { let txt = ""; for (const r of e.results) txt += r[0].transcript; box.value = base + txt; };
+        rec.onerror = e => {
+          setListening(false); failed = true;
+          const m = {
+            "not-allowed": "المتصفح ما عم يعطي المايكروفون إذن. دوس عالقفل (أو الأيقونة) جنب عنوان الصفحة ← المايكروفون ← سماح، وحدّث الصفحة وجرّب.",
+            "service-not-allowed": "المتصفح ما عم يعطي المايكروفون إذن. دوس عالقفل جنب عنوان الصفحة ← المايكروفون ← سماح، وحدّث الصفحة وجرّب.",
+            "audio-capture": "ما لقيت مايكروفون شغّال. تأكد إنو موصول ومختار كمايك أساسي بإعدادات ويندوز (Sound ← Input).",
+            "network": "خدمة التعرّف عالصوت ما وصلت. لازم إنترنت، وبتشتغل بكروم أو إيدج فقط (مش ببراوزر داخل تطبيق).",
+            "no-speech": "ما سمعت صوت. قرّب من المايكروفون وجرّب كمان مرة.",
+            "language-not-supported": "اللغة العربية مش مدعومة بهالمتصفح للتعرّف عالصوت."
+          }[e.error];
+          if (e.error === "language-not-supported" && lang !== "ar-SA") { go("ar-SA"); return; }
+          if (e.error !== "aborted") bubble("sys", m || ("صار خطأ بالمايكروفون (" + e.error + ")."));
+        };
+        rec.onend = () => { const was = listening; setListening(false); if (was && !failed && box.value.trim()) send(); };
+        try { rec.start(); setListening(true); } catch (err) { setListening(false); bubble("sys", "ما قدرت شغّل المايكروفون: " + (err && err.message || err)); }
+      };
+      go("ar-LB");
     });
   }
 
