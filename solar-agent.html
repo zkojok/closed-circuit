@@ -341,8 +341,8 @@
   // ---------- voice: the agent talks (speechSynthesis) and the customer can talk (SpeechRecognition) ----------
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition, synth = window.speechSynthesis;
   const vbtn = $("#ag-voice"), mic = $("#ag-mic");
-  let voiceOn = false, listening = false, rec = null, base = "";
-  const arVoice = () => (synth ? synth.getVoices() : []).find(v => /^ar/i.test(v.lang)) || null;
+  let warned = false, voiceOn = false, listening = false, rec = null, base = "";
+  const arVoice = () => { let a = (synth ? synth.getVoices() : []).filter(v => /^ar/i.test(v.lang)); const nat = a.filter(v => /natural|online/i.test(v.name)); if (nat.length) a = nat; return ["ar-LB", "ar-SY", "ar-JO", "ar-SA"].map(l => a.find(v => v.lang.toLowerCase() === l.toLowerCase())).find(Boolean) || a[0] || null; };
   const clean = t => t.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF✅✓]/gu, "").replace(/\s+/g, " ").trim();
   function stopSpeak(){ try { synth && synth.cancel(); } catch {} }
   function speak(t){
@@ -355,7 +355,7 @@
   if (synth) {
     vbtn.hidden = false;
     vbtn.addEventListener("click", () => {
-      if (!voiceOn && !arVoice()) { bubble("sys", "جهازك ما عندو صوت عربي، فالمتصفح بيقرا بس الأرقام. افتح الصفحة بمايكروسوفت إيدج (فيه أصوات عربية جاهزة)، أو ركّب صوت عربي بويندوز: Settings ← Time & language ← Speech ← Add voices ← Arabic."); return; }
+      if (!voiceOn && !arVoice()) { if (warned) return; warned = true; bubble("sys", "جهازك ما عندو صوت عربي، فالمتصفح بيقرا بس الأرقام. افتح الصفحة بمايكروسوفت إيدج (فيه أصوات عربية جاهزة)، أو ركّب صوت عربي بويندوز: Settings ← Time & language ← Speech ← Add voices ← Arabic."); return; }
       voiceOn = !voiceOn; vbtn.setAttribute("aria-pressed", String(voiceOn)); vbtn.textContent = voiceOn ? "🔊 صوت" : "🔈 صوت";
       if (!voiceOn) stopSpeak(); else { const last = [...chat.querySelectorAll(".ag-msg.ai")].pop(); if (last) speak(last.textContent); }
     });
