@@ -355,6 +355,7 @@
   if (synth) {
     vbtn.hidden = false;
     vbtn.addEventListener("click", () => {
+      if (!voiceOn && !arVoice()) { bubble("sys", "جهازك ما عندو صوت عربي، فالمتصفح بيقرا بس الأرقام. افتح الصفحة بمايكروسوفت إيدج (فيه أصوات عربية جاهزة)، أو ركّب صوت عربي بويندوز: Settings ← Time & language ← Speech ← Add voices ← Arabic."); return; }
       voiceOn = !voiceOn; vbtn.setAttribute("aria-pressed", String(voiceOn)); vbtn.textContent = voiceOn ? "🔊 صوت" : "🔈 صوت";
       if (!voiceOn) stopSpeak(); else { const last = [...chat.querySelectorAll(".ag-msg.ai")].pop(); if (last) speak(last.textContent); }
     });
@@ -368,9 +369,11 @@
       if (busy) return;
       stopSpeak(); base = box.value ? box.value.trim() + " " : "";
       const go = lang => {
-        rec = new SR(); rec.lang = lang; rec.interimResults = true; rec.continuous = false;
-        let failed = false;
-        rec.onresult = e => { let txt = ""; for (const r of e.results) txt += r[0].transcript; box.value = base + txt; };
+        const me = rec = new SR(); rec.lang = lang; rec.interimResults = true; rec.continuous = false;
+        let failed = false, heard = false;
+        rec.onaudiostart = () => { $("#ag-status").textContent = "المايك فتح، احكي هلق…"; };
+        rec.onspeechstart = () => { heard = true; $("#ag-status").textContent = "سمعتك…"; };
+        rec.onresult = e => { heard = true; let txt = ""; for (const r of e.results) txt += r[0].transcript; box.value = base + txt; };
         rec.onerror = e => {
           setListening(false); failed = true;
           const m = {
@@ -381,10 +384,10 @@
             "no-speech": "ما سمعت صوت. قرّب من المايكروفون وجرّب كمان مرة.",
             "language-not-supported": "اللغة العربية مش مدعومة بهالمتصفح للتعرّف عالصوت."
           }[e.error];
-          if (e.error === "language-not-supported" && lang !== "ar-SA") { go("ar-SA"); return; }
+          if ((e.error === "language-not-supported" || (e.error === "no-speech" && !heard)) && lang !== "ar-SA") { go("ar-SA"); return; }
           if (e.error !== "aborted") bubble("sys", m || ("صار خطأ بالمايكروفون (" + e.error + ")."));
         };
-        rec.onend = () => { const was = listening; setListening(false); if (was && !failed && box.value.trim()) send(); };
+        rec.onend = () => { if (rec !== me) return; const was = listening; setListening(false); if (was && !failed && box.value.trim()) send(); };
         try { rec.start(); setListening(true); } catch (err) { setListening(false); bubble("sys", "ما قدرت شغّل المايكروفون: " + (err && err.message || err)); }
       };
       go("ar-LB");
