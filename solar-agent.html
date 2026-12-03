@@ -151,7 +151,7 @@
   const pick = a => a[Math.floor(Math.random() * a.length)];
 
   let S, busy;
-  function fresh(){ S = {amps:null, bill:null, loads:{}, loadsDone:false, night:null, hours:null, area:null, roof:null, name:null, time:null, asked:null, done:false, mine:[]}; busy = false; }
+  function fresh(){ S = {amps:null, bill:null, loads:{}, loadsDone:false, night:null, hours:null, area:null, roof:null, name:null, time:null, asked:null, done:false, mine:[], ask:{}, skip:{}}; busy = false; }
   fresh();
 
   function bubble(cls, text){ const d = document.createElement("div"); d.className = "ag-msg " + cls; d.textContent = text; chat.append(d); chat.scrollTop = chat.scrollHeight; return d; }
@@ -167,6 +167,7 @@
     let m;
     if ((m = /(\d{1,2})\s*(?:امبير|أمبير|amp|a\b)/i.exec(t))) { S.amps = +m[1]; got.push("amps"); }
     if ((m = /(\d{2,4})\s*(?:دولار|\$|usd)/i.exec(t)) || (m = /\$\s*(\d{2,4})/.exec(t))) { S.bill = +m[1]; got.push("bill"); }
+    if (/(ما|مافي|مش)\s*(في|عندي|عنا|عندنا|معي)?\s*(اشتراك|مولد|مولده)|بلا\s*مولد|بدون\s*(اشتراك|مولد)|مافي\s*(اشتراك|مولد)/.test(t) && S.amps == null) { S.amps = 0; got.push("noGen"); }
     let any = false;
     if (/براد|ثلاج|فريزر/.test(t)) { S.loads.fridge = 1; any = true; }
     if (/غساله/.test(t)) { S.loads.washer = 1; any = true; }
@@ -180,23 +181,23 @@
       S.loads.ac = n; any = true;
     }
     if (any) { got.push("loads"); S.loadsDone = true; }
-    if (/(ولا|صفر)\s*ساع|ما\s*(بتجي|بتيجي|بتوصل)/.test(t)) { S.hours = 0; got.push("hours"); }
+    if (/(ولا|صفر)\s*ساع|ما\s*(في|عنا|عندنا)\s*(كهربا|كهرباء|دوله)|(كهربا|كهرباء|الدوله)\s*(ما|مافي|معدوم|مقطوع|مقطوعه)|ما\s*(بتجي|بتيجي|بتوصل)/.test(t)) { S.hours = 0; got.push("hours"); }
     else if (/ساعتين/.test(t)) { S.hours = 2; got.push("hours"); }
     else if ((m = /(\d{1,2})\s*ساع/.exec(t))) { S.hours = +m[1]; got.push("hours"); }
-    if (/(بس|فقط)\s*(ب)?(ال)?نهار|ما\s*(بدي|بدنا)\s*(ال)?ليل|مش\s*لازم\s*(ال)?ليل/.test(t)) { S.night = false; got.push("night"); }
+    if (/(بس|فقط)\s*(ب)?(ال)?نهار|نهار\s*(بس|فقط)|ما\s*(بدي|بدنا)\s*(ال)?ليل|مش\s*لازم\s*(ال)?ليل/.test(t)) { S.night = false; got.push("night"); }
     else if (/(^|\s)(?:ال|ب|لل)?ليل($|[\s،,.؟?])/.test(t) && !/ما\s*(بدي|بدنا)/.test(t)) { S.night = true; got.push("night"); }
     if (S.asked === "night" && S.night === null) {
-      if (/^(لا|لأ|no)\b/.test(t)) { S.night = false; got.push("night"); }
+      if (/^(لا|لأ|no)(?=$|[\s،,.!؟?])/.test(t)) { S.night = false; got.push("night"); }
       else if (/^(ايه|اي|ايوا|نعم|اكيد|yes|طبعا)/.test(t)) { S.night = true; got.push("night"); }
     }
     if (/سطح|مساحه|ارض|بلكون|تراس/.test(t)) { S.roof = /ما\s*(في|عندي)|بدون|مافي/.test(t) ? "ما في سطح" : "في سطح/مساحة"; got.push("roof"); }
     if ((m = /(?:اسمي|الاسم|معك|انا)\s+([؀-ۿA-Za-z]{2,})/.exec(o)) && !/^(بدي|بدو|عندي|عم|ما|مش|ساكن|من)$/.test(m[1])) { S.name = m[1]; got.push("name"); }
     if (S.asked === "name" && !S.name) { const w = o.trim().split(/\s+/); if (w.length <= 3 && /^[؀-ۿA-Za-z]+$/.test(w[0])) { S.name = w[0]; got.push("name"); } }
-    if (/(بكرا|بكره|اليوم|الاثنين|الاتنين|الثلاثاء|التلاتاء|الاربعاء|الخميس|الجمعه|السبت|الاحد|الضهر|الصبح|صباحا|مساء|المسا|بعد\s*\d|الساعه\s*\d|\d{1,2}\s*(?:ص|م)\b)/.test(t)) { S.time = o.replace(/^.*?(?:وقت|الاسم)[^،,.]*[،,.]\s*/, "").slice(0, 60); got.push("time"); }
+    if (/(بكرا|بكره|اليوم|الاثنين|الاتنين|الثلاثاء|التلاتاء|الاربعاء|الخميس|الجمعه|السبت|الاحد|الضهر|الصبح|صباحا|مساء|المسا|بعد\s*\d|الساعه\s*\d|\d{1,2}\s*(?:ص|م)(?=$|[\s،,.!؟?]))/.test(t)) { S.time = o.replace(/^.*?(?:وقت|الاسم)[^،,.]*[،,.]\s*/, "").slice(0, 60); got.push("time"); }
     const AREAS = "بيروت|الضاحية|عين الرمانة|جونيه|صيدا|صور|طرابلس|زحلة|بعلبك|النبطية|جبيل|بعبدا|عاليه|الشوف|المتن|كسروان|الكورة|عكار|جزين|البقاع|الدامور|خلدة|الحازمية|الحدث|برج حمود|جل الديب|انطلياس|الدكوانة|سن الفيل|الفرن|الحمرا|الأشرفية|صوفر|بحمدون|بشامون|الجية|الناعمة|بنت جبيل|مرجعيون|حاصبيا|راشيا|شتورا|جب جنين|القلمون|البترون|بشري|زغرتا|إهدن|الهرمل".split("|");
     const hitArea = AREAS.find(a => new RegExp("(^|[\\s،,.])(?:ب|من|في)?" + norm(a) + "($|[\\s،,.])").test(t));
     if (hitArea) { S.area = hitArea; got.push("area"); }
-    else if (S.asked === "area" && !S.area && !/^(لا|مش|ما)\b/.test(t) && o.trim().length <= 40) { S.area = o.trim(); got.push("area"); }
+    else if (S.asked === "area" && !S.area && !/^(لا|مش|ما)(?=$|[\s،,.!؟?])/.test(t) && o.trim().length <= 40) { S.area = o.trim(); got.push("area"); }
     return got;
   }
 
@@ -214,12 +215,13 @@
 
   // ---------- what to ask next ----------
   function missing(){
-    if (S.amps == null && S.bill == null) return "gen";
-    if (!S.loadsDone) return "loads";
-    if (S.night === null) return "night";
-    if (!S.area) return "area";
-    if (!S.name) return "name";
-    if (!S.time) return "time";
+    const K = S.skip;
+    if (S.amps == null && S.bill == null && !K.gen) return "gen";
+    if (!S.loadsDone && !K.loads) return "loads";
+    if (S.night === null && !K.night) return "night";
+    if (!S.area && !K.area) return "area";
+    if (!S.name && !K.name) return "name";
+    if (!S.time && !K.time) return "time";
     return null;
   }
   const Q = {
@@ -233,7 +235,8 @@
   };
   function ack(got){
     const a = [];
-    if (got.includes("amps")) a.push(`اشتراك ${S.amps} أمبير، تمام.`);
+    if (got.includes("noGen")) a.push("تمام، ما في اشتراك مولّد.");
+    if (got.includes("amps") && !got.includes("noGen")) a.push(`اشتراك ${S.amps} أمبير، تمام.`);
     if (got.includes("bill")) a.push(`$${S.bill} بالشهر للمولّد، يعني حوالي $${S.bill * 12} بالسنة.`);
     if (got.includes("loads")) a.push(`سجّلت: ${loadsText()}.`);
     if (got.includes("hours")) a.push(S.hours === 0 ? "يعني كهربا الدولة معدومة عندك، والاعتماد كلّو عالمولّد." : `كهربا الدولة ${S.hours} ساعات باليوم، تمام.`);
@@ -271,10 +274,11 @@
     // loads question answered with "nothing special"
     if (S.asked === "loads" && !S.loadsDone && !got.includes("loads")) { S.loadsDone = true; got.push("loads"); }
     const ob = objection(raw);
-    const next = missing();
+    let next = missing();
+    if (!ob && next && !got.length && (S.ask[next] || 0) >= 2) { S.skip[next] = true; next = missing(); }
     if (ob) { if (next) S.asked = next; return ob; }
     if (!next) return finish();
-    S.asked = next;
+    S.asked = next; S.ask[next] = (S.ask[next] || 0) + 1;
     const a = ack(got);
     const unknown = !got.length && next === "gen" && S.asked;
     if (unknown && !/(طاقه|شمس|بيت|نظام|اشتراك|مولد|كهربا)/.test(norm(raw))) return "هيدا برّا اختصاصي 🙂 أنا هون لموضوع الطاقة الشمسية. " + Q.gen[0];
@@ -288,8 +292,8 @@
     const z = size(), now = /بكرا|بكره|اليوم/.test(norm(S.time || ""));
     const hot = now || (S.amps || 0) >= 10 || (S.bill || 0) >= 100;
     const L = {
-      name: S.name, area: S.area, phone: "نفس رقم الواتساب",
-      generator: S.amps != null ? S.amps + " أمبير" + (S.bill ? " · $" + S.bill + " بالشهر" : "") : "$" + S.bill + " بالشهر",
+      name: S.name || "غير محدّد", area: S.area || "غير محدّدة", phone: "نفس رقم الواتساب",
+      generator: S.amps === 0 ? "بدون اشتراك مولّد" + (S.bill ? " · $" + S.bill + " بالشهر" : "") : S.amps != null ? S.amps + " أمبير" + (S.bill ? " · $" + S.bill + " بالشهر" : "") : S.bill != null ? "$" + S.bill + " بالشهر" : "غير محدّد",
       loads: loadsText(), state_power: S.hours != null ? S.hours + " ساعات باليوم" : "غير محدّد", needs_night: S.night !== false,
       daily: z.kwh, pv: z.pv, batt: z.batt, inv: z.inv, roof: S.roof || "لم يُذكر",
       urgency: hot ? "عالية" : "متوسطة", next: "زيارة/مكالمة " + (S.time || "") + " مع المهندس"
