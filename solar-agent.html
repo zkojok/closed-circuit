@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مساعد مبيعات واتساب لشركات الطاقة الشمسية (عرض تجريبي) | Closed Circuit</title>
+<meta name="description" content="جرّب مساعد المبيعات اللي بيردّ زبائن شركتك عالواتساب بدقيقة، بيسأل الأسئلة الصح، بيعمل حسبة أوّلية وبيسلّمك العميل جاهز.">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://closedcircuiteng.com/solar-agent.html">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-QH2MG1VK44"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());if(location.hostname!=='closedcircuiteng.com'&&location.hostname!=='www.closedcircuiteng.com')window['ga-disable-G-QH2MG1VK44']=true;try{var m=/[?&]cc-me=(on|off)/.exec(location.search);if(m){if(m[1]=='on')localStorage.setItem('cc_me','1');else localStorage.removeItem('cc_me');alert(m[1]=='on'?'✓ هالجهاز ما عاد ينعدّ بـ Google Analytics / This device is no longer counted':'هالجهاز رجع ينعدّ / This device is counted again')}if(localStorage.getItem('cc_me'))window['ga-disable-G-QH2MG1VK44']=true}catch(e){}gtag('config','G-QH2MG1VK44');</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+[hidden]{display:none!important}
+.ag-wrap{display:grid;gap:22px;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:start}
+.ag-co{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:center;margin-bottom:26px;color:var(--muted);font-size:.95rem}
+.ag-co input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:0;width:220px}
+.ag-co button{font:inherit;font-weight:700;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer}
+.ag-co button:hover{border-color:var(--cyan)}
+.ag-phone{background:var(--card);border:1px solid var(--line);border-radius:26px;padding:10px;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;height:640px;max-height:86vh}
+.ag-head{display:flex;gap:10px;align-items:center;padding:8px 10px 12px;border-bottom:1px solid var(--line)}
+.ag-av{width:38px;height:38px;border-radius:50%;background:var(--grad);display:grid;place-items:center;flex:none}
+.ag-head b{display:block;line-height:1.3}
+.ag-head small{color:var(--green);font-size:.8rem}
+.ag-chat{overflow-y:auto;padding:14px 8px;display:flex;flex-direction:column;gap:8px;background:var(--bg-2);border-radius:14px;margin:8px 0}
+.ag-msg{max-width:86%;padding:9px 13px;border-radius:14px;line-height:1.7;font-size:.97rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.ag-msg.me{align-self:flex-start;background:#0f3b36;border-top-right-radius:4px}
+.ag-msg.ai{align-self:flex-end;background:#1a2540;border:1px solid var(--line);border-top-left-radius:4px}
+.ag-msg.think{opacity:.7}
+.ag-msg.sys{align-self:center;background:transparent;color:var(--muted);font-size:.82rem;text-align:center;max-width:100%}
+.ag-chips{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 8px}
+.ag-chip{flex:none;font:inherit;font-size:.85rem;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;white-space:nowrap}
+.ag-chip:hover{border-color:var(--cyan)}
+.ag-send{display:flex;gap:8px;align-items:flex-end}
+.ag-send textarea{flex:1;min-width:0;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:9px 13px;resize:none;max-height:110px}
+.ag-send button{flex:none;width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;background:var(--grad);color:#05211A;display:grid;place-items:center}
+.ag-send button:disabled{opacity:.5;cursor:default}
+.ag-owner{display:grid;gap:16px}
+.ag-owner-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.ag-owner-head h2{font-size:1.25rem;font-weight:800}
+.ag-badge{font-size:.8rem;font-weight:700;padding:3px 12px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.ag-badge.hot{color:#05211A;background:var(--grad);border-color:transparent}
+.ag-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.ag-empty{color:var(--muted);border:1px dashed var(--line);border-radius:var(--radius);padding:22px;text-align:center}
+.ag-kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:12px 0}
+.ag-kv dt{color:var(--muted)}
+.ag-kv dd{margin:0;overflow-wrap:anywhere}
+.ag-sys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.ag-sys div{background:var(--bg-2);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.ag-sys span{display:block;color:var(--muted);font-size:.82rem}
+.ag-sys b{font-size:1.15rem;direction:ltr;display:inline-block}
+.ag-note{color:var(--muted);font-size:.88rem}
+.ag-next{margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.3)}
+.ag-how ol{margin:10px 0 0;padding-inline-start:22px;color:var(--muted)}
+.ag-how li{margin-bottom:6px}
+.ag-tabs{display:none;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:16px}
+.ag-tabs button{flex:1;font:inherit;font-weight:700;border:0;border-radius:9px;padding:8px;background:transparent;color:var(--muted);cursor:pointer}
+.ag-tabs button[aria-selected="true"]{background:var(--text);color:var(--bg)}
+.ag-cta{margin-top:40px}
+@media (max-width:860px){
+  .ag-wrap{grid-template-columns:minmax(0,1fr)}
+  .ag-tabs{display:flex}
+  .ag-phone{height:560px}
+  .ag-co input{width:100%}
+}
+</style>
+</head>
+<body>
+<header class="site-header"><div class="container nav">
+<a href="index.html" class="brand"><img src="logo.svg" alt="Closed Circuit"><span>Closed Circuit</span></a>
+<ul class="nav-links"><li><a href="index.html">الرئيسية</a></li><li><a href="energy.html">الطاقة الشمسية</a></li><li><a href="home-assistant.html">المنزل الذكي</a></li><li><a href="broadcast.html">البث والاستوديوهات</a></li><li><a href="sales.html">High-Ticket Closing</a></li><li><a href="tools.html">أدوات مجانية</a></li><li><a href="about.html">من نحن</a></li><li><a href="support.html">الدعم</a></li></ul>
+<div class="nav-cta"><a href="https://calendly.com/zkojok" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">احجز مكالمة</a><a href="https://wa.me/96170368646" target="_blank" rel="noopener" class="btn btn-primary btn-sm">واتساب</a><button class="menu-btn" aria-label="القائمة">☰</button></div>
+</div></header>
+<main>
+<section class="hero hero-sm"><div class="grid-bg"></div><div class="container hero-inner"><span class="eyebrow">عرض تجريبي لأصحاب شركات الطاقة الشمسية</span><h1>مساعد مبيعات <span class="grad-text">بيردّ زبائنك عالواتساب</span> حتى الساعة ١١ بالليل</h1><p class="lead">جرّب كأنك زبون: اسأل عن نظام لبيتك. المساعد بيسأل الأسئلة الصح، بيعمل حسبة أوّلية، بيتعامل مع «غالي»، وبيسلّم صاحب الشركة عميل جاهز.</p></div></section>
+
+<section><div class="container">
+<div class="ag-co">
+<label for="ag-name">اسم الشركة بالعرض</label>
+<input id="ag-name" value="شركة الشمس للطاقة" maxlength="40">
+<button id="ag-reset" type="button">محادثة جديدة</button>
+</div>
+
+<div class="ag-tabs" role="tablist" aria-label="الأقسام">
+<button role="tab" id="ag-t-chat" aria-selected="true" data-to="chat">محادثة الزبون</button>
+<button role="tab" id="ag-t-owner" aria-selected="false" data-to="owner">صاحب الشركة <span id="ag-dot" style="color:var(--green)"></span></button>
+</div>
+
+<div class="ag-wrap">
+<section class="ag-phone" data-pane="chat" aria-label="محادثة الزبون">
+<div class="ag-head">
+<div class="ag-av" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#05211A" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></div>
+<div style="flex:1;min-width:0"><b id="ag-title">شركة الشمس للطاقة</b><small id="ag-status">متّصل</small></div>
+</div>
+<div class="ag-chat" id="ag-chat" aria-live="polite"></div>
+<div class="ag-chips" id="ag-chips" aria-label="أسئلة جاهزة"></div>
+<form class="ag-send" id="ag-form">
+<textarea id="ag-box" rows="1" placeholder="اكتب رسالتك…" aria-label="رسالتك"></textarea>
+<button type="submit" id="ag-go" aria-label="ابعت"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4M10 6l-6 6 6 6"/></svg></button>
+</form>
+</section>
+
+<section class="ag-owner" data-pane="owner" aria-label="لوحة صاحب الشركة">
+<div class="ag-owner-head"><h2>بيوصل لصاحب الشركة</h2><span class="ag-badge" id="ag-state">ناطر محادثة</span></div>
+<div id="ag-lead"><div class="ag-empty">لمّا المساعد يجمع المعلومات الكافية من الزبون، بيطلع هون كرت «عميل جاهز»: شو بدّه، الحسبة الأوّلية، وشو الخطوة الجاية.</div></div>
+<div class="ag-card ag-how">
+<h3 style="font-size:1.05rem">شو بيعمل المساعد</h3>
+<ol>
+<li>بيردّ دغري، ٢٤ ساعة، باللهجة اللبنانية.</li>
+<li>بيسأل عن اشتراك المولّد، الأجهزة، ساعات كهربا الدولة، والمنطقة.</li>
+<li>بيعمل حسبة أوّلية: ألواح، بطارية، إنفرتر. ما بيعطي أسعار، السعر بيعطيه المهندس.</li>
+<li>بيحجز زيارة أو مكالمة، وبيسلّمك ملخّص العميل جاهز.</li>
+</ol>
+<p class="ag-note" style="margin-top:12px">هيدا عرض تجريبي بردود مبرمجة مسبقاً لتشوف الفكرة. النسخة الحقيقية بتشتغل بالذكاء الاصطناعي عالواتساب ورقم شركتك نفسه، وبتفهم أي صياغة بيكتبها الزبون.</p>
+</div>
+</section>
+</div>
+
+<div class="cta-band ag-cta"><h2>بدّك المساعد يحمل اسم شركتك؟</h2><p>ابعتلنا كلمة «مساعد» عالواتساب وبنعملك ديمو حيّ باسم شركتك. بنقبل شركتين بس بعرض الشريك المؤسّس.</p><div class="hero-actions"><a href="https://wa.me/96170368646?text=%D9%85%D8%B3%D8%A7%D8%B9%D8%AF" target="_blank" rel="noopener" class="btn btn-primary">ابعت «مساعد» عالواتساب</a><a href="https://calendly.com/zkojok" target="_blank" rel="noopener" class="btn btn-ghost">احجز مكالمة قصيرة</a></div></div>
+</div></section>
+</main>
+<footer><div class="container footer-inner">
+<a href="index.html" class="brand"><img src="logo.svg" alt=""><span>Closed Circuit</span></a>
+<div class="footer-links"><a href="tools.html">أدوات مجانية</a><a href="energy.html">الطاقة الشمسية</a><a href="home-assistant.html">المنزل الذكي</a><a href="broadcast.html">البث والاستوديوهات</a><a href="sales.html">High-Ticket Closing</a><a href="about.html">من نحن</a><a href="support.html">الدعم الفني</a><a href="faq.html">الأسئلة الشائعة</a></div>
+<div>© <span id="year"></span> Closed Circuit. جميع الحقوق محفوظة.</div>
+</div></footer>
+<a class="wa-float" href="https://wa.me/96170368646" target="_blank" rel="noopener" aria-label="واتساب"><svg viewBox="0 0 32 32"><path d="M16 3C8.8 3 3 8.7 3 15.8c0 2.5.7 4.9 2 7L3 29l6.4-2c2 1.1 4.3 1.7 6.6 1.7 7.2 0 13-5.7 13-12.8S23.2 3 16 3zm0 23.4c-2.1 0-4.1-.6-5.9-1.7l-.4-.3-3.8 1.2 1.2-3.7-.3-.4c-1.2-1.8-1.8-3.9-1.8-6 0-5.9 4.9-10.7 11-10.7s11 4.8 11 10.7-4.9 10.9-11 10.9zm6-8c-.3-.2-1.9-1-2.2-1.1-.3-.1-.5-.2-.7.2-.2.3-.8 1-1 1.2-.2.2-.4.2-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-1.9-1.8-2.2-.2-.3 0-.5.1-.7l.5-.6c.2-.2.2-.4.3-.6.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8s1.2 3.2 1.4 3.5c.2.2 2.4 3.6 5.8 5 .8.3 1.4.5 1.9.7.8.3 1.5.2 2.1.1.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></svg></a>
+<script src="script.js"></script>
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const chat = $("#ag-chat"), box = $("#ag-box"), go = $("#ag-go");
+  const AR = "٠١٢٣٤٥٦٧٨٩";
+  // Normalise Arabic so keyword tests are forgiving: digits, tashkeel, alef/yaa/taa-marbuta variants.
+  const norm = s => String(s).replace(/[٠-٩]/g, d => AR.indexOf(d)).replace(/[ً-ْـ]/g, "")
+    .replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").toLowerCase();
+  const digits = s => String(s).replace(/[٠-٩]/g, d => AR.indexOf(d));
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const co = () => $("#ag-name").value.trim() || "شركة الطاقة";
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+
+  let S, busy;
+  function fresh(){ S = {amps:null, bill:null, loads:{}, loadsDone:false, night:null, hours:null, area:null, roof:null, name:null, time:null, asked:null, done:false, mine:[]}; busy = false; }
+  fresh();
+
+  function bubble(cls, text){ const d = document.createElement("div"); d.className = "ag-msg " + cls; d.textContent = text; chat.append(d); chat.scrollTop = chat.scrollHeight; return d; }
+  function greet(){ chat.innerHTML = ""; bubble("sys", "عرض تجريبي · الزبون إنت"); bubble("ai", `أهلا وسهلا 👋 معك المساعد من ${co()}. كيف فيني ساعدك؟ عم تفكّر بنظام طاقة شمسية للبيت؟`); S.asked = "gen"; }
+
+  const CHIPS = ["قديش بيكلّف نظام للبيت؟","عندي اشتراك 10 أمبير وبدّي إرتاح من المولّد","بدّي شغّل مكيّفين وسخّان","بيكفّي الليل؟","غالي كتير","الاسم سامر، عين الرمانة، بكرا بعد الضهر منيح"];
+  $("#ag-chips").innerHTML = CHIPS.map(c => `<button class="ag-chip" type="button">${esc(c)}</button>`).join("");
+  $("#ag-chips").addEventListener("click", e => { const b = e.target.closest(".ag-chip"); if (b && !busy){ box.value = b.textContent; send(); } });
+
+  // ---------- read what the customer said ----------
+  function parse(raw){
+    const t = norm(raw), o = digits(raw), got = [];
+    let m;
+    if ((m = /(\d{1,2})\s*(?:امبير|أمبير|amp|a\b)/i.exec(t))) { S.amps = +m[1]; got.push("amps"); }
+    if ((m = /(\d{2,4})\s*(?:دولار|\$|usd)/i.exec(t)) || (m = /\$\s*(\d{2,4})/.exec(t))) { S.bill = +m[1]; got.push("bill"); }
+    let any = false;
+    if (/براد|ثلاج|فريزر/.test(t)) { S.loads.fridge = 1; any = true; }
+    if (/غساله/.test(t)) { S.loads.washer = 1; any = true; }
+    if (/سخان/.test(t)) { S.loads.heater = 1; any = true; }
+    if (/مضخ|بومب|بامب|pump/.test(t)) { S.loads.pump = 1; any = true; }
+    if (/مكيف/.test(t)) {
+      let n = 1;
+      if ((m = /(\d)\s*مكيف/.exec(t))) n = +m[1];
+      else if (/مكيفين/.test(t)) n = 2;
+      else if (/ثلاث\w*\s*مكيف|تلات\w*\s*مكيف/.test(t)) n = 3;
+      S.loads.ac = n; any = true;
+    }
+    if (any) { got.push("loads"); S.loadsDone = true; }
+    if ((m = /(\d{1,2})\s*ساع/.exec(t))) { S.hours = +m[1]; got.push("hours"); }
+    if (/(بس|فقط)\s*(ب)?(ال)?نهار|ما\s*(بدي|بدنا)\s*(ال)?ليل|مش\s*لازم\s*(ال)?ليل/.test(t)) { S.night = false; got.push("night"); }
+    else if (/(^|\s)(?:ال|ب|لل)?ليل($|[\s،,.؟?])/.test(t) && !/ما\s*(بدي|بدنا)/.test(t)) { S.night = true; got.push("night"); }
+    if (S.asked === "night" && S.night === null) {
+      if (/^(لا|لأ|no)\b/.test(t)) { S.night = false; got.push("night"); }
+      else if (/^(ايه|اي|ايوا|نعم|اكيد|yes|طبعا)/.test(t)) { S.night = true; got.push("night"); }
+    }
+    if (/سطح|مساحه|ارض|بلكون|تراس/.test(t)) { S.roof = /ما\s*(في|عندي)|بدون|مافي/.test(t) ? "ما في سطح" : "في سطح/مساحة"; got.push("roof"); }
+    if ((m = /(?:اسمي|الاسم|معك|انا)\s+([؀-ۿA-Za-z]{2,})/.exec(o)) && !/^(بدي|بدو|عندي|عم|ما|مش|ساكن|من)$/.test(m[1])) { S.name = m[1]; got.push("name"); }
+    if (S.asked === "name" && !S.name) { const w = o.trim().split(/\s+/); if (w.length <= 3 && /^[؀-ۿA-Za-z]+$/.test(w[0])) { S.name = w[0]; got.push("name"); } }
+    if (/(بكرا|بكره|اليوم|الاثنين|الاتنين|الثلاثاء|التلاتاء|الاربعاء|الخميس|الجمعه|السبت|الاحد|الضهر|الصبح|صباحا|مساء|المسا|بعد\s*\d|الساعه\s*\d|\d{1,2}\s*(?:ص|م)\b)/.test(t)) { S.time = o.replace(/^.*?(?:وقت|الاسم)[^،,.]*[،,.]\s*/, "").slice(0, 60); got.push("time"); }
+    const AREAS = "بيروت|الضاحية|عين الرمانة|جونيه|صيدا|صور|طرابلس|زحلة|بعلبك|النبطية|جبيل|بعبدا|عاليه|الشوف|المتن|كسروان|الكورة|عكار|جزين|البقاع|الدامور|خلدة|الحازمية|الحدث|برج حمود|جل الديب|انطلياس|الدكوانة|سن الفيل|الفرن|الحمرا|الأشرفية|صوفر|بحمدون|بشامون|الجية|الناعمة|بنت جبيل|مرجعيون|حاصبيا|راشيا|شتورا|جب جنين|القلمون|البترون|بشري|زغرتا|إهدن|الهرمل".split("|");
+    const hitArea = AREAS.find(a => new RegExp("(^|[\\s،,.])(?:ب|من|في)?" + norm(a) + "($|[\\s،,.])").test(t));
+    if (hitArea) { S.area = hitArea; got.push("area"); }
+    else if (S.asked === "area" && !S.area && !/^(لا|مش|ما)\b/.test(t) && o.trim().length <= 40) { S.area = o.trim(); got.push("area"); }
+    return got;
+  }
+
+  // ---------- sizing, same rules as the real agent ----------
+  function size(){
+    const L = S.loads;
+    let kwh = 1 + 1.5 + (L.washer ? .8 : 0) + (L.pump ? .5 : 0) + (L.heater ? 3 : 0) + (L.ac ? 6 * L.ac : 0);
+    const ceil = (v, step) => Math.ceil(v / step) * step;
+    const pv = Math.max(1.5, ceil(kwh / 4.5 * 1.2, .5));
+    const batt = S.night === false ? 0 : Math.max(5, ceil(kwh * .45 / .9, 2.5));
+    const inv = (L.ac || 0) >= 3 ? 10 : (L.ac || 0) >= 2 ? 8 : 5;
+    return {kwh: Math.round(kwh * 10) / 10, pv, batt, inv};
+  }
+  const loadsText = () => { const L = S.loads, a = []; if (L.fridge) a.push("براد"); if (L.washer) a.push("غسالة"); if (L.heater) a.push("سخّان"); if (L.ac) a.push(L.ac + " مكيّف"); if (L.pump) a.push("مضخة مي"); return a.length ? a.join("، ") : "براد، إنارة وتلفزيون (أساسيات)"; };
+
+  // ---------- what to ask next ----------
+  function missing(){
+    if (S.amps == null && S.bill == null) return "gen";
+    if (!S.loadsDone) return "loads";
+    if (S.night === null) return "night";
+    if (!S.area) return "area";
+    if (!S.name) return "name";
+    if (!S.time) return "time";
+    return null;
+  }
+  const Q = {
+    gen: ["قديش أمبير اشتراك المولّد عندك؟ أو تقريباً قديش بتدفع بالشهر؟", "خبّرني، قديش أمبير اشتراكك بالمولّد؟ أو قديش بيطلع معك بالشهر؟"],
+    loads: ["وشو بدّك تشغّل عالطاقة؟ براد، غسالة، سخّان، مكيّف (كم واحد)، مضخة مي؟"],
+    night: ["وكهربا الدولة قديش ساعة بتجي باليوم؟ والأهم: بدّك النظام يكفّيك الليل؟"],
+    area: ["وين البيت (المنطقة)؟ وفي سطح أو مساحة للألواح؟"],
+    name: ["قرّبنا نخلّص 🙌 شو اسمك؟"],
+    time: ["ومتى بيناسبك المهندس يزورك أو يتصل فيك؟ (مثلاً بكرا بعد الضهر)"]
+  };
+  function ack(got){
+    const a = [];
+    if (got.includes("amps")) a.push(`اشتراك ${S.amps} أمبير، تمام.`);
+    if (got.includes("bill")) a.push(`$${S.bill} بالشهر للمولّد، يعني حوالي $${S.bill * 12} بالسنة.`);
+    if (got.includes("loads")) a.push(`سجّلت: ${loadsText()}.`);
+    if (got.includes("night") && S.night) a.push("منحسب النظام يكفّي الليل.");
+    if (got.includes("night") && S.night === false) a.push("تمام، نظام نهاري بس.");
+    return a.join(" ");
+  }
+
+  // ---------- objections, closer style: one question, no pressure ----------
+  function objection(raw){
+    const t = norm(raw);
+    if (/روبوت|بوت|ذكاء|انسان|بشر|حقيقي/.test(t)) return "أنا مساعد آلي للشركة 🙂 وإلي مهندس بيتابع معك وبيأكّد كل شي. خلّينا نكمّل: " + Q[missing() || "time"][0];
+    if (/غالي|مكلف|كتير سعر|سعر كتير/.test(t)) return "ما رح دافع عن الرقم. بس خبّرني: غالي مقارنة بشو؟ بعرض تاني أخدته، ولّا بالميزانية اللي ببالك؟";
+    if (/ارخص|اوفر|عرض تاني|عند حدا|شركه تانيه|شركه ثانيه/.test(t)) return "حقّك تقارن. شو موجود بالعرض اللي معك: نوع البطارية وسعتها، الإنفرتر، الضمان، وإذا محسوب للّيل؟ المهندس بيراجعلك العرض ببلاش حتى لو ما اشتريت منّا.";
+    if (/بفكر|فكر فيها|برجعلك|ارجعلك|شوي وبرجع/.test(t)) return "أكيد، قرار مهم. بس لأفهم، شو الشي اللي بدّك تفكّر فيه بالضبط؟";
+    if (/مرتي|زوجتي|جوزي|زوجي|اهلي|بابا|اسال/.test(t) && !S.done) { S.asked = "time"; return "منطقي. شو رأيك نحطّ الزيارة بوقت بيكون موجود فيه، فبيسمع كل شي من المهندس مباشرة؟ أي يوم بيناسبكن؟"; }
+    if (/مش هلق|مش هلا|بعدين|مو هلق|مش الان|لاحقا/.test(t)) return "فهمانك. شو اللي بيخلّيك تأجّل؟ وبس تذكّر إنو كل شهر تأجيل هو شهر مولّد زيادة. فيك تحجز زيارة بلا أي التزام وبتقرّر بعدها.";
+    if (/قديش|كم\s*(بيكلف|يكلف|سعر)|سعر|تكلف|بكلف|بيكلف|price/.test(t)) {
+      let r = "أكيد، وهيدا أهم سؤال. بس إذا عطيتك رقم هلّق بكون عم خمّن. السعر بيتحدّد من شو بدّك تشغّل، وفي فرق كبير بين نظام بيكفّي النهار ونظام بيكفّي الليل.";
+      if (S.bill != null) return r + `\nوإنت عم تدفع $${S.bill} بالشهر، يعني $${S.bill * 12} بالسنة و$${S.bill * 60} بخمس سنين للمولّد. هيدا المصروف بيرجع؟ ` + (missing() ? Q[missing()][0] : "");
+      return r + "\n" + (missing() === "gen" || !missing() ? "خبّرني شي واحد: قديش عم تدفع للمولّد بالشهر؟" : Q[missing()][0]);
+    }
+    if (/بيكفي.*ليل|ليل.*بيكفي|بتكفي.*ليل/.test(t)) {
+      S.night = true;
+      return "إيه، إذا صمّمناه للّيل بتركّب بطارية بالسعة الصح، وبيكفّي الأجهزة اللي بدّك ياها. الفرق بين نظام نهاري ونظام بيكفّي الليل هو البطارية، وهيدا اللي المهندس بيحدّده مع أرقامك. " + (missing() ? Q[missing()][0] : "");
+    }
+    if (/كم\s*لوح|كم\s*بطاري|كم\s*كيلو/.test(t) && missing()) return "بعطيك حسبة أوّلية بس ما نعرف أجهزتك. " + Q[missing()][0];
+    return null;
+  }
+
+  // ---------- the reply ----------
+  function reply(raw){
+    const got = parse(raw);
+    if (S.done) return "المهندس بيتواصل معك بالموعد اللي اتفقنا عليه ✅ إذا بدّك تغيّر الموعد أو تضيف شي، قلّي.";
+    // loads question answered with "nothing special"
+    if (S.asked === "loads" && !S.loadsDone && !got.includes("loads")) { S.loadsDone = true; got.push("loads"); }
+    const ob = objection(raw);
+    const next = missing();
+    if (ob) { if (next) S.asked = next; return ob; }
+    if (!next) return finish();
+    S.asked = next;
+    const a = ack(got);
+    const unknown = !got.length && next === "gen" && S.asked;
+    if (unknown && !/(طاقه|شمس|بيت|نظام|اشتراك|مولد|كهربا)/.test(norm(raw))) return "هيدا برّا اختصاصي 🙂 أنا هون لموضوع الطاقة الشمسية. " + Q.gen[0];
+    return (a ? a + " " : pick(["تمام 👍", "منيح.", "أكيد."]) + " ") + pick(Q[next]);
+  }
+
+  function finish(){
+    S.done = true;
+    const z = size(), now = /بكرا|بكره|اليوم/.test(norm(S.time || ""));
+    const hot = now || (S.amps || 0) >= 10 || (S.bill || 0) >= 100;
+    const L = {
+      name: S.name, area: S.area, phone: "نفس رقم الواتساب",
+      generator: S.amps != null ? S.amps + " أمبير" + (S.bill ? " · $" + S.bill + " بالشهر" : "") : "$" + S.bill + " بالشهر",
+      loads: loadsText(), state_power: S.hours != null ? S.hours + " ساعات باليوم" : "غير محدّد", needs_night: S.night !== false,
+      daily: z.kwh, pv: z.pv, batt: z.batt, inv: z.inv, roof: S.roof || "لم يُذكر",
+      urgency: hot ? "عالية" : "متوسطة", next: "زيارة/مكالمة " + (S.time || "") + " مع المهندس"
+    };
+    showLead(L);
+    setTimeout(() => bubble("sys", "انبعت ملخّص العميل لصاحب الشركة ✓"), 400);
+    const battTxt = z.batt ? `بطارية ~${z.batt} kWh` : "بدون بطارية (نهاري)";
+    return `تمام يا ${S.name} ✅ حجزتلك ${S.time}. المهندس رح يتواصل معك.\n\nهيدي حسبة مبدئية بس: ألواح ~${z.pv} kW، ${battTxt}، إنفرتر ~${z.inv} kW. المهندس بيأكّدها بالزيارة وبيعطيك السعر بعد ما يشوف بيتك.`;
+  }
+
+  function showLead(L){
+    $("#ag-state").textContent = "عميل جاهز"; $("#ag-state").className = "ag-badge hot"; $("#ag-dot").textContent = "●";
+    $("#ag-lead").innerHTML = `<div class="ag-card">
+      <div class="ag-owner-head"><h3 style="font-size:1.15rem">${esc(L.name || "زبون جديد")}</h3><span class="ag-badge ${L.urgency === "عالية" ? "hot" : ""}">أولوية ${esc(L.urgency)}</span></div>
+      <dl class="ag-kv">
+        <dt>المنطقة</dt><dd>${esc(L.area || "—")}</dd>
+        <dt>التواصل</dt><dd>${esc(L.phone)}</dd>
+        <dt>المولّد</dt><dd>${esc(L.generator)}</dd>
+        <dt>بدّه يشغّل</dt><dd>${esc(L.loads)}</dd>
+        <dt>كهربا الدولة</dt><dd>${esc(L.state_power)}${L.needs_night ? " · بدّه يكفّي الليل" : " · نهاري"}</dd>
+        <dt>السطح</dt><dd>${esc(L.roof)}</dd>
+      </dl>
+      <div class="ag-sys">
+        <div><span>ألواح</span><b>${L.pv} kW</b></div>
+        <div><span>بطارية</span><b>${L.batt ? L.batt + " kWh" : "بدون"}</b></div>
+        <div><span>إنفرتر</span><b>${L.inv} kW</b></div>
+      </div>
+      <p class="ag-note">استهلاك تقريبي ${L.daily} kWh باليوم. حسبة مبدئية، المهندس بيأكّدها بالزيارة.</p>
+      <div class="ag-next"><b>الخطوة الجاية:</b> ${esc(L.next)}</div>
+    </div>`;
+  }
+
+  function send(){
+    const text = box.value.trim(); if (!text || busy) return;
+    busy = true; go.disabled = true; box.value = ""; box.style.height = "";
+    bubble("me", text);
+    const out = bubble("ai think", "عم يكتب…"); $("#ag-status").textContent = "عم يكتب…";
+    const r = reply(text);
+    setTimeout(() => {
+      out.className = "ag-msg ai"; out.textContent = r; chat.scrollTop = chat.scrollHeight;
+      busy = false; go.disabled = false; $("#ag-status").textContent = "متّصل"; box.focus();
+    }, 650 + Math.min(900, r.length * 6));
+  }
+  $("#ag-form").addEventListener("submit", e => { e.preventDefault(); send(); });
+  box.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey){ e.preventDefault(); send(); } });
+  box.addEventListener("input", () => { box.style.height = "auto"; box.style.height = Math.min(110, box.scrollHeight) + "px"; });
+  $("#ag-name").addEventListener("input", () => { $("#ag-title").textContent = co(); });
+  $("#ag-reset").addEventListener("click", () => {
+    fresh(); greet();
+    $("#ag-lead").innerHTML = `<div class="ag-empty">لمّا المساعد يجمع المعلومات الكافية من الزبون، بيطلع هون كرت «عميل جاهز».</div>`;
+    $("#ag-state").textContent = "ناطر محادثة"; $("#ag-state").className = "ag-badge"; $("#ag-dot").textContent = "";
+  });
+
+  // tabs on phones
+  const panes = document.querySelectorAll("[data-pane]");
+  function tab(to){ document.querySelectorAll(".ag-tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.to === to))); panes.forEach(p => p.hidden = matchMedia("(max-width:860px)").matches && p.dataset.pane !== to); }
+  document.querySelector(".ag-tabs").addEventListener("click", e => { const b = e.target.closest("button[data-to]"); if (b) tab(b.dataset.to); });
+  addEventListener("resize", () => tab(document.querySelector(".ag-tabs [aria-selected=true]").dataset.to));
+  tab("chat");
+  greet();
+})();
+</script>
+</body>
+</html>
