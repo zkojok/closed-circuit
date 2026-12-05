@@ -11,7 +11,7 @@
  *   outputs: [1, 2, 12, 40]      # optional: only show these outputs
  *   inputs: [1, 2, 3]            # optional: only show these inputs
  */
-const VH_VERSION = '1.0.1';
+const VH_VERSION = '1.0.2';
 
 const VH_LOCK =
   '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M12 1a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5zm-3 8V6a3 3 0 1 1 6 0v3z"/></svg>';
@@ -35,10 +35,11 @@ class VideohubXYCard extends HTMLElement {
     this._config = Object.assign(
       { title: 'Videohub', take_mode: true, protected: [], protected_names: [],
         outputs: null, inputs: null, cell: 26, header_height: 150, label_width: 210,
-        height: '70vh', relock_seconds: 60 },
+        height: '70vh', relock_seconds: 60, zoom: 1.25 },
       config || {}
     );
     this._takeMode = this._config.take_mode !== false;
+    this._zoom = this._loadZoom();
     this._pending.clear();
     this._built = false;
     this._sig = '';
@@ -48,6 +49,19 @@ class VideohubXYCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     this._update();
+  }
+
+  _loadZoom() {
+    let z = NaN;
+    try { z = parseFloat(window.localStorage.getItem('videohub-xy-zoom')); } catch (e) { /* ignore */ }
+    if (!(z > 0)) z = parseFloat(this._config.zoom) || 1;
+    return Math.min(2.5, Math.max(0.7, z));
+  }
+
+  _setZoom(z) {
+    this._zoom = Math.min(2.5, Math.max(0.7, Math.round(z * 100) / 100));
+    try { window.localStorage.setItem('videohub-xy-zoom', String(this._zoom)); } catch (e) { /* ignore */ }
+    this.shadowRoot.querySelector('ha-card').style.setProperty('--z', this._zoom);
   }
 
   getCardSize() { return 12; }
@@ -123,7 +137,7 @@ class VideohubXYCard extends HTMLElement {
     --vh-hl: color-mix(in srgb, var(--primary-color, #3b82f6) 16%, transparent);
     --vh-hls: color-mix(in srgb, var(--primary-color, #3b82f6) 16%, var(--vh-bg));
     --vh-on: #22c55e; --vh-pend: #f59e0b; --vh-warn: #ef4444;
-    --lw:${c.label_width}px; --hh:${c.header_height}px; --cs:${c.cell}px; }
+    --z:1; --lw:calc(${c.label_width}px * var(--z)); --hh:calc(${c.header_height}px * var(--z)); --cs:calc(${c.cell}px * var(--z)); }
   .bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 14px;
     border-bottom:1px solid var(--vh-grid); }
   .title { font-size:16px; font-weight:600; letter-spacing:.3px; margin-right:6px; }
@@ -160,10 +174,10 @@ class VideohubXYCard extends HTMLElement {
   .ih { position:sticky; top:0; z-index:2; border-bottom:1px solid var(--vh-grid2); border-right:1px solid var(--vh-grid);
     display:flex; align-items:flex-end; justify-content:center; padding-bottom:6px; }
   .ih span { writing-mode:vertical-rl; transform:rotate(180deg); white-space:nowrap;
-    font:11px ui-monospace,Consolas,monospace; color:var(--vh-fg); max-height:calc(var(--hh) - 12px); overflow:hidden; text-overflow:ellipsis; }
+    font:calc(11px * var(--z)) ui-monospace,Consolas,monospace; color:var(--vh-fg); max-height:calc(var(--hh) - 12px); overflow:hidden; text-overflow:ellipsis; }
   .oh { position:sticky; left:0; z-index:1; display:flex; align-items:center; gap:6px; padding:0 8px;
     border-right:1px solid var(--vh-grid2); border-bottom:1px solid var(--vh-grid);
-    font:11px ui-monospace,Consolas,monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    font:calc(11px * var(--z)) ui-monospace,Consolas,monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .oh b { color:var(--vh-dim); font-weight:600; }
   .oh .lk { color:var(--vh-warn); display:inline-flex; }
   .oh.off { opacity:.35; }
@@ -188,6 +202,7 @@ class VideohubXYCard extends HTMLElement {
     <span class="toast" id="toast"></span>
     <span class="sp"></span>
     <input class="q" id="q" type="search" placeholder="Filter..." />
+    <span class="seg"><button id="zOut" title="Smaller">A-</button><button id="zIn" title="Larger">A+</button></span>
     <span class="seg"><button id="mTake">TAKE</button><button id="mAuto">AUTO</button></span>
     <button class="lock" id="lock"></button>
     <button class="clr" id="clr">CLEAR</button>
@@ -204,6 +219,8 @@ class VideohubXYCard extends HTMLElement {
     this._el = { dot: $('dot'), stat: $('stat'), toast: $('toast'), q: $('q'), mTake: $('mTake'),
       mAuto: $('mAuto'), lock: $('lock'), clr: $('clr'), take: $('take'), pend: $('pend'),
       mx: $('mx'), hl: $('hl') };
+    $('zOut').addEventListener('click', () => this._setZoom(this._zoom - 0.1));
+    $('zIn').addEventListener('click', () => this._setZoom(this._zoom + 0.1));
     this._el.q.addEventListener('input', () => { this._q = this._el.q.value; this._update(); });
     this._el.mTake.addEventListener('click', () => { this._takeMode = true; this._update(); });
     this._el.mAuto.addEventListener('click', () => { this._takeMode = false; this._pending.clear(); this._update(); });
@@ -219,6 +236,7 @@ class VideohubXYCard extends HTMLElement {
         : '';
     });
     mx.addEventListener('mouseleave', () => { this._el.hl.textContent = ''; });
+    this._setZoom(this._zoom);
     this._built = true;
   }
 
