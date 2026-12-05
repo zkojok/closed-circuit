@@ -58,3 +58,17 @@ script:
 - الراوتر **لا يملك تسجيل دخول**: لا تعرّض المنفذ 9990 للإنترنت.
 - إذا غيّرت أسماء المداخل بالراوتر، تتحدث القوائم تلقائياً.
 - إذا فعّلت Take Mode على الراوتر، قد يحتاج التوجيه تأكيداً حسب إعداداتك.
+
+## تشغيل تلقائي على ويندوز
+1. انسخ `windows\config.example.bat` إلى `windows\config.bat` وعدّل القيم (IP، كلمة سر MQTT، المخارج).
+2. افتح PowerShell داخل مجلد `videohub-ha\windows` وشغّل:
+   `powershell -ExecutionPolicy Bypass -File install_task.ps1`
+3. السجل: `windows\videohub-bridge.log`.
+4. للإزالة: `Unregister-ScheduledTask -TaskName VideohubBridge -Confirm:$false`
+
+لمنع النوم على الكهرباء وعند إغلاق الغطاء (cmd كمسؤول):
+```
+powercfg /change standby-timeout-ac 0
+powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 0
+powercfg /setactive SCHEME_CURRENT
+```

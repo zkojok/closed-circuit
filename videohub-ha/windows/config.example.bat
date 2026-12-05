@@ -1,0 +1,8 @@
+@echo off
+rem Copy this file to config.bat and fill in the values. config.bat is NOT committed to git.
+set VIDEOHUB_HOST=192.168.0.239
+set MQTT_HOST=192.168.0.179
+set MQTT_USER=mqttuser
+set MQTT_PASSWORD=PUT_PASSWORD_HERE
+rem Outputs to expose in Home Assistant (1-based). Leave empty for all 40.
+set VIDEOHUB_OUTPUTS=
