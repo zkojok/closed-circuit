@@ -17,7 +17,7 @@
  *   preview_width: 200                 # thumbnail width in px (default 200)
  *   preview_view: live                 # live | auto
  */
-const VH_VERSION = '1.2.0';
+const VH_VERSION = '1.3.0';
 
 const VH_LOCK =
   '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M12 1a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5zm-3 8V6a3 3 0 1 1 6 0v3z"/></svg>';
@@ -98,8 +98,23 @@ class VideohubXYCard extends HTMLElement {
 
   _isProtected(o) {
     const c = this._config;
+    const ov = this._locks()[o.n];
+    if (ov === true || ov === false) return ov;
     return c.protected.includes(o.n) ||
       c.protected_names.some((s) => o.name.toLowerCase().includes(String(s).toLowerCase()));
+  }
+
+  _locks() {
+    try { return JSON.parse(window.localStorage.getItem('videohub-locks')) || {}; } catch (e) { return {}; }
+  }
+
+  _toggleOutLock(o) {
+    const m = this._locks();
+    m[o.n] = !this._isProtected(o);
+    try { window.localStorage.setItem('videohub-locks', JSON.stringify(m)); } catch (e) { /* ignore */ }
+    this._toast(`OUT ${pad(o.n)} ${m[o.n] ? 'locked' : 'unlocked'}`);
+    this._sig = '';
+    this._update();
   }
 
   _visible(data) {
@@ -122,7 +137,7 @@ class VideohubXYCard extends HTMLElement {
     const data = this._collect();
     const sig = JSON.stringify([
       data.outs.map((o) => [o.n, o.name, o.cur, o.avail]), data.ins.map((i) => [i.n, i.name]),
-      [...this._pending], this._unlocked, this._takeMode, this._q, this._sel,
+      [...this._pending], this._unlocked, this._takeMode, this._q, this._sel, this._lockEdit, JSON.stringify(this._locks()),
     ]);
     if (this._built && sig === this._sig) return;
     this._sig = sig;
@@ -453,6 +468,7 @@ class VideohubPanelCard extends VideohubXYCard {
     <span class="sp"></span>
     <span class="seg"><button id="zOut" title="Smaller">A-</button><button id="zIn" title="Larger">A+</button></span>
     <span class="seg"><button id="mTake">TAKE</button><button id="mAuto">AUTO</button></span>
+    <button class="lock" id="lkEdit" title="Click, then click outputs to lock/unlock them">SET LOCKS</button>
     <button class="lock" id="lock"></button>
     <button class="clr" id="clr">CLEAR</button>
     <button class="take" id="take">TAKE</button>
@@ -471,7 +487,7 @@ class VideohubPanelCard extends VideohubXYCard {
 </ha-card>`;
     const $ = (id) => this.shadowRoot.getElementById(id);
     this._el = { dot: $('dot'), stat: $('stat'), toast: $('toast'), mTake: $('mTake'), mAuto: $('mAuto'),
-      lock: $('lock'), clr: $('clr'), take: $('take'), ld: $('ld'), ls: $('ls'), lsl: $('lsl'), lcs: $('lcs'),
+      lkEdit: $('lkEdit'), lock: $('lock'), clr: $('clr'), take: $('take'), ld: $('ld'), ls: $('ls'), lsl: $('lsl'), lcs: $('lcs'),
       dk: $('dk'), sk: $('sk') };
     $('zOut').addEventListener('click', () => this._setZoom(this._zoom - 0.1));
     $('zIn').addEventListener('click', () => this._setZoom(this._zoom + 0.1));
@@ -480,8 +496,14 @@ class VideohubPanelCard extends VideohubXYCard {
     this._el.lock.addEventListener('click', () => this._toggleLock());
     this._el.clr.addEventListener('click', () => { this._pending.clear(); this._update(); });
     this._el.take.addEventListener('click', () => this._take());
+    this._el.lkEdit.addEventListener('click', () => { this._lockEdit = !this._lockEdit; this._update(); });
     this._el.dk.addEventListener('click', (e) => {
       const k = e.target.closest('.key');
+      if (k && this._lockEdit) {
+        const o = this._data.outs.find((x) => x.n === +k.dataset.d);
+        if (o) this._toggleOutLock(o);
+        return;
+      }
       if (k && !k.classList.contains('off')) { this._sel = +k.dataset.d; this._update(); }
     });
     this._el.sk.addEventListener('click', (e) => {
@@ -524,6 +546,8 @@ class VideohubPanelCard extends VideohubXYCard {
     el.mAuto.classList.toggle('sel', !this._takeMode);
     el.lock.className = 'lock' + (this._unlocked ? ' unl' : '');
     el.lock.innerHTML = (this._unlocked ? 'UNLOCKED' : 'LOCKED') + ' ' + VH_LOCK;
+    el.lkEdit.className = 'lock' + (this._lockEdit ? ' unl' : '');
+    el.lkEdit.textContent = this._lockEdit ? 'DONE LOCKS' : 'SET LOCKS';
     el.take.style.display = el.clr.style.display = this._takeMode ? '' : 'none';
     el.take.disabled = el.clr.disabled = !this._pending.size;
     el.take.textContent = this._pending.size ? `TAKE (${this._pending.size})` : 'TAKE';
