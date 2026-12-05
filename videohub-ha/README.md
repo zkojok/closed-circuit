@@ -90,3 +90,14 @@ protected_names: [FINAL, IPTV]
 **الاستخدام:** اضغط نقطة التقاطع لتجهيز التوجيه (برتقالي) ثم **TAKE**. وضع **AUTO** يوجّه فوراً. المخارج المحمية (🔒) تحتاج **UNLOCK** وتأكيداً قبل التنفيذ، وتُقفل تلقائياً بعد 60 ثانية. خانة **Filter** تفلتر بالاسم.
 
 خيارات إضافية: `outputs: [..]` و`inputs: [..]` لعرض أرقام محددة فقط، و`height`, `cell`, `label_width`, `header_height` للأبعاد.
+
+## لوحة بأزرار (مثل Videohub Smart Control Pro)
+نفس ملف `dashboard/videohub-xy-card.js` فيه بطاقة ثانية: `custom:videohub-panel-card`.
+```yaml
+type: custom:videohub-panel-card
+title: Videohub Panel
+take_mode: true
+protected: [1, 2, 3, 4, 40]
+protected_names: [FINAL, IPTV]
+```
+اختر **المخرج (DESTINATION)** من الصف العلوي، ثم **المصدر (SOURCE)** من الصف السفلي، ثم **TAKE**. شاشة LCD تعرض المخرج والمصدر الحالي (أو المعلّق)، وأزرار ◀ ▶ (وعجلة الماوس فوق الشاشة) تتنقل بين المصادر. نفس الحماية (UNLOCK + تأكيد) وأزرار التكبير A-/A+.

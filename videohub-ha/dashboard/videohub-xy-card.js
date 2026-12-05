@@ -10,8 +10,11 @@
  *   protected_names: [FINAL]     # ...or any output whose label contains one of these
  *   outputs: [1, 2, 12, 40]      # optional: only show these outputs
  *   inputs: [1, 2, 3]            # optional: only show these inputs
+ *
+ * Second card, same file: hardware-style panel (like Videohub Smart Control Pro):
+ *   type: custom:videohub-panel-card   (same options; pick DESTINATION, then SOURCE, then TAKE)
  */
-const VH_VERSION = '1.0.2';
+const VH_VERSION = '1.1.0';
 
 const VH_LOCK =
   '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M12 1a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5zm-3 8V6a3 3 0 1 1 6 0v3z"/></svg>';
@@ -116,7 +119,7 @@ class VideohubXYCard extends HTMLElement {
     const data = this._collect();
     const sig = JSON.stringify([
       data.outs.map((o) => [o.n, o.name, o.cur, o.avail]), data.ins.map((i) => [i.n, i.name]),
-      [...this._pending], this._unlocked, this._takeMode, this._q,
+      [...this._pending], this._unlocked, this._takeMode, this._q, this._sel,
     ]);
     if (this._built && sig === this._sig) return;
     this._sig = sig;
@@ -336,8 +339,193 @@ class VideohubXYCard extends HTMLElement {
   }
 }
 
+
+// ---------------------------------------------------------------------------
+// Hardware-style panel: destination keys on top, source keys below, LCD strip.
+// ---------------------------------------------------------------------------
+class VideohubPanelCard extends VideohubXYCard {
+  static getStubConfig() { return { title: 'Videohub Panel' }; }
+
+  setConfig(config) { super.setConfig(Object.assign({ title: 'Videohub Panel' }, config || {})); }
+
+  _build() {
+    const c = this._config;
+    this.shadowRoot.innerHTML = `
+<style>
+  :host { display:block; }
+  ha-card { display:block; overflow:hidden; --vh-bg: var(--card-background-color, #1c1c1c);
+    --vh-fg: var(--primary-text-color, #e6e6e6); --vh-dim: var(--secondary-text-color, #8a8f98);
+    --vh-grid: color-mix(in srgb, var(--vh-fg) 11%, transparent);
+    --vh-grid2: color-mix(in srgb, var(--vh-fg) 28%, transparent);
+    --vh-hl: color-mix(in srgb, var(--primary-color, #3b82f6) 16%, transparent);
+    --vh-on: #22c55e; --vh-pend: #f59e0b; --vh-warn: #ef4444; --z:1; }
+  .bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid var(--vh-grid); }
+  .title { font-size:16px; font-weight:600; letter-spacing:.3px; margin-right:6px; }
+  .stat { display:flex; align-items:center; gap:7px; font:12px ui-monospace,Consolas,monospace; color:var(--vh-dim); }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--vh-dim); }
+  .dot.ok { background:var(--vh-on); box-shadow:0 0 6px var(--vh-on); }
+  .dot.bad { background:var(--vh-warn); box-shadow:0 0 6px var(--vh-warn); }
+  .sp { flex:1; }
+  button { font:600 12px ui-monospace,Consolas,monospace; letter-spacing:.6px; color:var(--vh-fg); background:transparent;
+    border:1px solid var(--vh-grid2); border-radius:8px; padding:7px 12px; cursor:pointer; }
+  button:hover { background:var(--vh-hl); }
+  button.take { background:var(--vh-on); border-color:var(--vh-on); color:#06220f; }
+  button.take[disabled], button.clr[disabled] { opacity:.35; cursor:default; background:transparent; color:var(--vh-fg); border-color:var(--vh-grid2); }
+  button.lock.unl { background:var(--vh-warn); border-color:var(--vh-warn); color:#fff; }
+  .seg { display:inline-flex; } .seg button { border-radius:0; } .seg button:first-child { border-radius:8px 0 0 8px; }
+  .seg button:last-child { border-radius:0 8px 8px 0; border-left:0; }
+  .seg button.sel { background:var(--primary-color,#3b82f6); border-color:var(--primary-color,#3b82f6); color:#fff; }
+  .toast { font:12px ui-monospace,Consolas,monospace; color:var(--vh-warn); }
+  .lcd { display:flex; align-items:stretch; gap:12px; padding:12px 14px; border-bottom:1px solid var(--vh-grid); }
+  .lc { flex:1; min-width:0; background:#0b1d33; border:1px solid #1f4a7a; border-radius:8px; padding:8px 12px;
+    box-shadow:inset 0 0 14px #00000088; }
+  .lc small { display:block; font:calc(10px * var(--z)) ui-monospace,Consolas,monospace; letter-spacing:1.2px; color:#6ea8e0; }
+  .lc b { display:block; font:600 calc(20px * var(--z)) ui-monospace,Consolas,monospace; color:#dcecff; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis; margin-top:2px; }
+  .lc.pd b { color:var(--vh-pend); }
+  .knob { display:flex; flex-direction:column; gap:6px; justify-content:center; }
+  .knob button { padding:5px 14px; }
+  .sec { padding:10px 14px 4px; font:11px ui-monospace,Consolas,monospace; letter-spacing:1.4px; color:var(--vh-dim); }
+  .keys { display:grid; gap:calc(6px * var(--z)); padding:6px 14px 10px;
+    grid-template-columns:repeat(auto-fill, minmax(calc(84px * var(--z)), 1fr)); }
+  .key { position:relative; min-height:calc(54px * var(--z)); padding:calc(6px * var(--z)) calc(7px * var(--z)) calc(9px * var(--z));
+    border:1px solid var(--vh-grid2); border-radius:7px; cursor:pointer; user-select:none; overflow:hidden;
+    background:linear-gradient(#2a2d33, #1d1f24); color:#e8eaee; }
+  .key::after { content:''; position:absolute; left:0; right:0; bottom:0; height:3px; background:transparent; }
+  .key:hover { filter:brightness(1.25); }
+  .key small { display:flex; justify-content:space-between; font:calc(9px * var(--z)) ui-monospace,Consolas,monospace; color:#9aa0aa; }
+  .key .nm { font:600 calc(12px * var(--z)) ui-monospace,Consolas,monospace; line-height:1.15; margin-top:2px;
+    word-break:break-word; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .key em { display:block; font:normal calc(9px * var(--z)) ui-monospace,Consolas,monospace; color:#7f8590; margin-top:3px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .key .lk { color:var(--vh-warn); display:inline-flex; }
+  .key.d.sel { background:linear-gradient(#5a4310, #3b2b08); border-color:var(--vh-pend); }
+  .key.d.sel::after { background:var(--vh-pend); box-shadow:0 0 8px var(--vh-pend); }
+  .key.s.cur { background:linear-gradient(#14532d, #0d3a20); border-color:var(--vh-on); }
+  .key.s.cur::after { background:var(--vh-on); box-shadow:0 0 8px var(--vh-on); }
+  .key.pd { border-color:var(--vh-pend); animation:blink 1s infinite; }
+  .key.pd::after { background:var(--vh-pend); }
+  .key.d.has em { color:var(--vh-pend); }
+  .key.off { opacity:.3; cursor:not-allowed; }
+  @keyframes blink { 50% { filter:brightness(1.6); } }
+  .legend { display:flex; gap:16px; padding:9px 14px; border-top:1px solid var(--vh-grid);
+    font:11px ui-monospace,Consolas,monospace; color:var(--vh-dim); }
+  .legend i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; }
+  .empty { padding:30px; text-align:center; color:var(--vh-dim); }
+</style>
+<ha-card>
+  <div class="bar">
+    <span class="title">${esc(c.title)}</span>
+    <span class="stat"><i class="dot" id="dot"></i><span id="stat"></span></span>
+    <span class="toast" id="toast"></span>
+    <span class="sp"></span>
+    <span class="seg"><button id="zOut" title="Smaller">A-</button><button id="zIn" title="Larger">A+</button></span>
+    <span class="seg"><button id="mTake">TAKE</button><button id="mAuto">AUTO</button></span>
+    <button class="lock" id="lock"></button>
+    <button class="clr" id="clr">CLEAR</button>
+    <button class="take" id="take">TAKE</button>
+  </div>
+  <div class="lcd" id="lcd">
+    <div class="lc"><small>DESTINATION</small><b id="ld"></b></div>
+    <div class="lc" id="lcs"><small id="lsl">SOURCE</small><b id="ls"></b></div>
+    <div class="knob"><button id="sPrev" title="Previous source">\u25c0</button><button id="sNext" title="Next source">\u25b6</button></div>
+  </div>
+  <div class="sec">DESTINATIONS</div><div class="keys" id="dk"></div>
+  <div class="sec">SOURCES</div><div class="keys" id="sk"></div>
+  <div class="legend"><span><i style="background:var(--vh-pend)"></i>selected / pending</span>
+    <span><i style="background:var(--vh-on)"></i>current source</span>
+    <span style="color:var(--vh-warn)">${VH_LOCK} protected output</span></div>
+</ha-card>`;
+    const $ = (id) => this.shadowRoot.getElementById(id);
+    this._el = { dot: $('dot'), stat: $('stat'), toast: $('toast'), mTake: $('mTake'), mAuto: $('mAuto'),
+      lock: $('lock'), clr: $('clr'), take: $('take'), ld: $('ld'), ls: $('ls'), lsl: $('lsl'), lcs: $('lcs'),
+      dk: $('dk'), sk: $('sk') };
+    $('zOut').addEventListener('click', () => this._setZoom(this._zoom - 0.1));
+    $('zIn').addEventListener('click', () => this._setZoom(this._zoom + 0.1));
+    this._el.mTake.addEventListener('click', () => { this._takeMode = true; this._update(); });
+    this._el.mAuto.addEventListener('click', () => { this._takeMode = false; this._pending.clear(); this._update(); });
+    this._el.lock.addEventListener('click', () => this._toggleLock());
+    this._el.clr.addEventListener('click', () => { this._pending.clear(); this._update(); });
+    this._el.take.addEventListener('click', () => this._take());
+    this._el.dk.addEventListener('click', (e) => {
+      const k = e.target.closest('.key');
+      if (k && !k.classList.contains('off')) { this._sel = +k.dataset.d; this._update(); }
+    });
+    this._el.sk.addEventListener('click', (e) => {
+      const k = e.target.closest('.key');
+      if (k && this._sel) this._cell(this._sel, +k.dataset.s);
+    });
+    $('sPrev').addEventListener('click', () => this._step(-1));
+    $('sNext').addEventListener('click', () => this._step(1));
+    $('lcd').addEventListener('wheel', (e) => { e.preventDefault(); this._step(e.deltaY > 0 ? 1 : -1); }, { passive: false });
+    this._setZoom(this._zoom);
+    this._built = true;
+  }
+
+  _step(dir) {
+    const { ins } = this._visible(this._data);
+    const out = this._data.outs.find((o) => o.n === this._sel);
+    if (!out || !ins.length) return;
+    const base = this._pending.has(out.n) ? this._pending.get(out.n) : out.cur;
+    let idx = ins.findIndex((i) => i.n === base);
+    idx = idx < 0 ? (dir > 0 ? 0 : ins.length - 1) : (idx + dir + ins.length) % ins.length;
+    this._cell(out.n, ins[idx].n);
+  }
+
+  _render() {
+    const { outs, ins } = this._visible(this._data);
+    const all = this._data.outs;
+    const off = all.filter((o) => !o.avail).length;
+    const el = this._el;
+    if (!outs.some((o) => o.n === this._sel)) this._sel = outs.length ? outs[0].n : null;
+    const sel = outs.find((o) => o.n === this._sel);
+    const inName = (n) => { const i = this._data.ins.find((x) => x.n === n); return i ? i.name : ''; };
+
+    el.dot.className = 'dot ' + (!all.length || off === all.length ? 'bad' : 'ok');
+    el.stat.textContent = !all.length
+      ? 'NO VIDEOHUB ENTITIES'
+      : off === all.length ? 'BRIDGE OFFLINE'
+      : `${all.length} OUT \xb7 ${this._data.ins.length} IN` + (off ? ` \xb7 ${off} OFFLINE` : '');
+    el.mTake.classList.toggle('sel', this._takeMode);
+    el.mAuto.classList.toggle('sel', !this._takeMode);
+    el.lock.className = 'lock' + (this._unlocked ? ' unl' : '');
+    el.lock.innerHTML = (this._unlocked ? 'UNLOCKED' : 'LOCKED') + ' ' + VH_LOCK;
+    el.take.style.display = el.clr.style.display = this._takeMode ? '' : 'none';
+    el.take.disabled = el.clr.disabled = !this._pending.size;
+    el.take.textContent = this._pending.size ? `TAKE (${this._pending.size})` : 'TAKE';
+
+    if (!all.length || !sel) {
+      el.ld.textContent = el.ls.textContent = '-';
+      el.dk.innerHTML = '<div class="empty">No Videohub outputs found. Is the bridge running?</div>';
+      el.sk.innerHTML = '';
+      return;
+    }
+    const pend = this._pending.get(sel.n);
+    el.ld.textContent = `${pad(sel.n)} ${sel.name}`;
+    el.lcs.classList.toggle('pd', pend != null);
+    el.lsl.textContent = pend != null ? 'SOURCE (PENDING - PRESS TAKE)' : 'SOURCE';
+    const shown = pend != null ? pend : sel.cur;
+    el.ls.textContent = shown != null ? `${pad(shown)} ${inName(shown)}` : '-';
+
+    el.dk.innerHTML = outs.map((o) => {
+      const p = this._pending.get(o.n);
+      const em = p != null ? `\u2192 ${esc(inName(p))}` : (o.cur != null ? `\u2190 ${esc(inName(o.cur))}` : '');
+      return `<div class="key d${o.n === sel.n ? ' sel' : ''}${p != null ? ' pd has' : ''}${o.avail ? '' : ' off'}" data-d="${o.n}" title="OUT ${pad(o.n)} ${esc(o.name)}">` +
+        `<small><span>${pad(o.n)}</span>${this._isProtected(o) ? `<span class="lk">${VH_LOCK}</span>` : ''}</small>` +
+        `<span class="nm">${esc(o.name)}</span><em>${em}</em></div>`;
+    }).join('');
+    el.sk.innerHTML = ins.map((i) =>
+      `<div class="key s${sel.cur === i.n ? ' cur' : ''}${pend === i.n ? ' pd' : ''}${sel.avail ? '' : ' off'}" data-s="${i.n}" title="IN ${pad(i.n)} ${esc(i.name)}">` +
+      `<small><span>${pad(i.n)}</span></small><span class="nm">${esc(i.name)}</span></div>`
+    ).join('');
+  }
+}
+
 if (!customElements.get('videohub-xy-card')) customElements.define('videohub-xy-card', VideohubXYCard);
+if (!customElements.get('videohub-panel-card')) customElements.define('videohub-panel-card', VideohubPanelCard);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: 'videohub-xy-card', name: 'Videohub XY panel',
   description: 'Crosspoint matrix for the Videohub bridge', preview: false });
+window.customCards.push({ type: 'videohub-panel-card', name: 'Videohub hardware panel',
+  description: 'Destination / source keys like a Smart Control panel', preview: false });
 console.info(`%c VIDEOHUB-XY-CARD %c ${VH_VERSION} `, 'background:#22c55e;color:#000', 'background:#222;color:#fff');
