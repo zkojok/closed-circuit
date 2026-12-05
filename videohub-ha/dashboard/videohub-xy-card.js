@@ -58,7 +58,7 @@ class VideohubXYCard extends HTMLElement {
     const outs = [];
     for (const [id, st] of Object.entries(this._hass.states || {})) {
       if (!id.startsWith('select.')) continue;
-      const m = /^Out (\d+) (.*)$/.exec(st.attributes.friendly_name || '');
+      const m = /(?:^|\s)Out (\d+) (.+)$/.exec(st.attributes.friendly_name || '');
       const opts = st.attributes.options;
       if (!m || !Array.isArray(opts) || !opts.length || !/^\d+ - /.test(opts[0])) continue;
       const cur = /^(\d+) - /.exec(st.state || '');
