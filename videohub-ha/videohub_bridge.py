@@ -338,7 +338,12 @@ def main():
                     parse_outputs(args.outputs))
     hub.on_event = bridge.on_hub_event
 
-    def on_connect(c, *_):
+    def on_connect(c, userdata, flags, rc, *_):
+        failed = rc.is_failure if hasattr(rc, "is_failure") else rc != 0
+        if failed:
+            log.error("MQTT broker refused the connection: %s "
+                      "(check MQTT user/password and that no other bridge uses the same client id)", rc)
+            return
         log.info("MQTT connected")
         for t in bridge.subscriptions():
             c.subscribe(t, qos=1)
