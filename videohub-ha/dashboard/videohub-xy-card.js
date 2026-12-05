@@ -187,7 +187,7 @@ class VideohubXYCard extends HTMLElement {
     <span class="stat"><i class="dot" id="dot"></i><span id="stat"></span></span>
     <span class="toast" id="toast"></span>
     <span class="sp"></span>
-    <input class="q" id="q" type="search" placeholder="Filter…" />
+    <input class="q" id="q" type="search" placeholder="Filter..." />
     <span class="seg"><button id="mTake">TAKE</button><button id="mAuto">AUTO</button></span>
     <button class="lock" id="lock"></button>
     <button class="clr" id="clr">CLEAR</button>
@@ -231,7 +231,7 @@ class VideohubXYCard extends HTMLElement {
     el.stat.textContent = !all.length
       ? 'NO VIDEOHUB ENTITIES'
       : off === all.length ? 'BRIDGE OFFLINE'
-      : `${all.length} OUT · ${this._data.ins.length} IN` + (off ? ` · ${off} OFFLINE` : '');
+      : `${all.length} OUT \u00b7 ${this._data.ins.length} IN` + (off ? ` \u00b7 ${off} OFFLINE` : '');
     el.mTake.classList.toggle('sel', this._takeMode);
     el.mAuto.classList.toggle('sel', !this._takeMode);
     el.lock.className = 'lock' + (this._unlocked ? ' unl' : '');
@@ -242,7 +242,7 @@ class VideohubXYCard extends HTMLElement {
 
     el.pend.innerHTML = [...this._pending].map(([o, i]) => {
       const out = all.find((x) => x.n === o), inp = this._data.ins.find((x) => x.n === i);
-      return `<span class="chip${out && this._isProtected(out) ? ' p' : ''}">OUT ${pad(o)} ${esc(out ? out.name : '')} ← IN ${pad(i)} ${esc(inp ? inp.name : '')}</span>`;
+      return `<span class="chip${out && this._isProtected(out) ? ' p' : ''}">OUT ${pad(o)} ${esc(out ? out.name : '')} \u2190 IN ${pad(i)} ${esc(inp ? inp.name : '')}</span>`;
     }).join('');
 
     if (!outs.length || !ins.length) {
@@ -252,7 +252,7 @@ class VideohubXYCard extends HTMLElement {
     }
     el.mx.style.gridTemplateColumns = `var(--lw) repeat(${ins.length}, var(--cs))`;
     el.mx.style.gridTemplateRows = `var(--hh) repeat(${outs.length}, var(--cs))`;
-    let h = '<div class="corner">OUTPUT ↓ &nbsp;/&nbsp; INPUT →</div>';
+    let h = '<div class="corner">OUTPUT \u2193 &nbsp;/&nbsp; INPUT \u2192</div>';
     ins.forEach((i) => { h += `<div class="ih" data-c="${i.n}" title="IN ${pad(i.n)} ${esc(i.name)}"><span>${pad(i.n)} ${esc(i.name)}</span></div>`; });
     outs.forEach((o) => {
       const r8 = o.n % 8 === 0 ? ' r8' : '';
@@ -261,7 +261,7 @@ class VideohubXYCard extends HTMLElement {
       ins.forEach((i) => {
         const cls = 'x' + (o.cur === i.n ? ' on' : '') + (this._pending.get(o.n) === i.n ? ' pd' : '') +
           (o.avail ? '' : ' off') + (i.n % 8 === 0 ? ' g8' : '') + r8;
-        h += `<div class="${cls}" data-r="${o.n}" data-c="${i.n}" title="OUT ${pad(o.n)} ${esc(o.name)} ← IN ${pad(i.n)} ${esc(i.name)}"></div>`;
+        h += `<div class="${cls}" data-r="${o.n}" data-c="${i.n}" title="OUT ${pad(o.n)} ${esc(o.name)} \u2190 IN ${pad(i.n)} ${esc(i.name)}"></div>`;
       });
     });
     el.mx.innerHTML = h;
