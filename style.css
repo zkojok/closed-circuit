@@ -622,3 +622,11 @@ html[lang=en] .art-formula{direction:ltr}
 .card-img img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s}
 .card-photo:hover .card-img img{transform:scale(1.05)}
 .card-photo .icon{position:relative;margin-top:-27px;background:var(--card);box-shadow:0 0 0 4px var(--card)}
+
+/* social icons */
+.social{display:flex;gap:8px;align-items:center}
+.social a{display:inline-flex;width:34px;height:34px;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:50%;color:var(--muted);transition:color .2s,border-color .2s}
+.social a:hover{color:var(--text);border-color:var(--cyan)}
+.social svg{width:16px;height:16px}
+.social-foot{justify-content:center}
+@media(max-width:1250px){.social-head{display:none}}
