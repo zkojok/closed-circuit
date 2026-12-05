@@ -630,3 +630,8 @@ html[lang=en] .art-formula{direction:ltr}
 .social svg{width:16px;height:16px}
 .social-foot{justify-content:center}
 @media(max-width:1250px){.social-head{display:none}}
+
+/* prevent long contact lines (e.g. email) from widening the page on phones */
+.contact-grid>*{min-width:0}
+.contact-item>div:last-child{min-width:0}
+.contact-item b{overflow-wrap:anywhere;max-width:100%}
