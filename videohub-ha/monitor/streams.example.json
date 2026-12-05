@@ -1,0 +1,9 @@
+{
+  "interval": 20,
+  "sample_seconds": 8,
+  "fails": 2,
+  "streams": [
+    {"name": "Feed 2", "url": "rtmp://89.108.183.20/static/flu_feed2"},
+    {"name": "Feed 3", "url": "rtmp://89.108.183.20/static/flu_feed3"}
+  ]
+}

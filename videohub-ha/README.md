@@ -112,3 +112,23 @@ preview_width: 200              # العرض بالبكسل (الافتراضي 
 
 ### قفل/فك قفل المخارج من اللوحة
 في بطاقة اللوحة اضغط **SET LOCKS** ثم اضغط أي مخرج لقفله أو فك قفله (🔒)، ثم **DONE LOCKS**. يُحفظ بالمتصفح ويتغلب على `protected` من الإعدادات.
+
+## مراقبة فقدان الإشارة (ستريمات)
+`monitor/stream_monitor.py` يفحص كل ستريم بـ ffmpeg ويعطي: `ok` / `black` / `frozen` / `no_signal`، وينشئ في HA لكل ستريم حساس مشكلة + حساس حالة.
+1. ثبّت ffmpeg على اللابتوب (وتأكد أن `ffmpeg -version` يعمل بـ cmd).
+2. انسخ `monitor\streams.example.json` إلى `monitor\streams.json` وعدّل الأسماء والروابط.
+3. شغّل `windows\install_monitor_task.ps1` (نفس إعدادات `config.bat`).
+4. إشعار على الموبايل (استبدل `notify.mobile_app_xxx` وأسماء الكيانات):
+```yaml
+alias: Stream signal lost
+trigger:
+  - platform: state
+    entity_id: [binary_sensor.stream_monitor_feed_2_signal_problem]
+    to: "on"
+    for: "00:00:10"
+action:
+  - action: notify.mobile_app_xxx
+    data:
+      title: "Signal problem"
+      message: "{{ trigger.to_state.name }}"
+```

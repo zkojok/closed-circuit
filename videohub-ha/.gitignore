@@ -1,3 +1,5 @@
 windows/config.bat
 windows/*.log
 __pycache__/
+monitor/streams.json
+windows/*.log
