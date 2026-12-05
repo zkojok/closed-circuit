@@ -13,8 +13,11 @@
  *
  * Second card, same file: hardware-style panel (like Videohub Smart Control Pro):
  *   type: custom:videohub-panel-card   (same options; pick DESTINATION, then SOURCE, then TAKE)
+ *   preview: camera.my_camera          # optional small live thumbnail inside the panel
+ *   preview_width: 200                 # thumbnail width in px (default 200)
+ *   preview_view: live                 # live | auto
  */
-const VH_VERSION = '1.1.0';
+const VH_VERSION = '1.2.0';
 
 const VH_LOCK =
   '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M12 1a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5zm-3 8V6a3 3 0 1 1 6 0v3z"/></svg>';
@@ -348,8 +351,33 @@ class VideohubPanelCard extends VideohubXYCard {
 
   setConfig(config) { super.setConfig(Object.assign({ title: 'Videohub Panel' }, config || {})); }
 
+  set hass(h) {
+    super.hass = h;
+    if (this._pv) this._pv.hass = h;
+  }
+
+  _mountPreview() {
+    const c = this._config;
+    const host = this.shadowRoot.getElementById('pv');
+    if (!c.preview || !host) return;
+    const make = (helpers) => {
+      const el = helpers.createCardElement({ type: 'picture-entity', entity: c.preview,
+        camera_view: c.preview_view || 'live', show_state: false, show_name: false,
+        aspect_ratio: c.preview_aspect || '16:9' });
+      el.hass = this._hass;
+      host.appendChild(el);
+      this._pv = el;
+    };
+    if (window.loadCardHelpers) {
+      window.loadCardHelpers().then(make).catch(() => { host.textContent = 'preview unavailable'; });
+    } else {
+      host.textContent = 'preview unavailable';
+    }
+  }
+
   _build() {
     const c = this._config;
+    this._pv = null;
     this.shadowRoot.innerHTML = `
 <style>
   :host { display:block; }
@@ -385,6 +413,10 @@ class VideohubPanelCard extends VideohubXYCard {
   .lc.pd b { color:var(--vh-pend); }
   .knob { display:flex; flex-direction:column; gap:6px; justify-content:center; }
   .knob button { padding:5px 14px; }
+  .pv { flex:none; width:${Number(c.preview_width) || 200}px; border-radius:8px; overflow:hidden; background:#000; display:flex;
+    align-items:center; justify-content:center; color:var(--vh-dim); font:11px ui-monospace,Consolas,monospace;
+    --ha-card-box-shadow:none; --ha-card-border-radius:0; --ha-card-border-width:0; }
+  .pv > * { flex:1; min-width:0; }
   .sec { padding:10px 14px 4px; font:11px ui-monospace,Consolas,monospace; letter-spacing:1.4px; color:var(--vh-dim); }
   .keys { display:grid; gap:calc(6px * var(--z)); padding:6px 14px 10px;
     grid-template-columns:repeat(auto-fill, minmax(calc(84px * var(--z)), 1fr)); }
@@ -429,6 +461,7 @@ class VideohubPanelCard extends VideohubXYCard {
     <div class="lc"><small>DESTINATION</small><b id="ld"></b></div>
     <div class="lc" id="lcs"><small id="lsl">SOURCE</small><b id="ls"></b></div>
     <div class="knob"><button id="sPrev" title="Previous source">\u25c0</button><button id="sNext" title="Next source">\u25b6</button></div>
+    ${c.preview ? '<div class="pv" id="pv"></div>' : ''}
   </div>
   <div class="sec">DESTINATIONS</div><div class="keys" id="dk"></div>
   <div class="sec">SOURCES</div><div class="keys" id="sk"></div>
@@ -459,6 +492,7 @@ class VideohubPanelCard extends VideohubXYCard {
     $('sNext').addEventListener('click', () => this._step(1));
     $('lcd').addEventListener('wheel', (e) => { e.preventDefault(); this._step(e.deltaY > 0 ? 1 : -1); }, { passive: false });
     this._setZoom(this._zoom);
+    this._mountPreview();
     this._built = true;
   }
 
