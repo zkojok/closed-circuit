@@ -72,3 +72,21 @@ powercfg /change standby-timeout-ac 0
 powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 0
 powercfg /setactive SCHEME_CURRENT
 ```
+
+## لوحة XY (مصفوفة التوجيه)
+بطاقة Lovelace مخصصة: `dashboard/videohub-xy-card.js`.
+
+**التركيب:**
+1. انسخ الملف إلى `/config/www/videohub-xy-card.js` في HA (بإضافة Samba share أو File editor). إذا لم يكن مجلد `www` موجوداً أنشئه وأعد تشغيل HA مرة واحدة.
+2. **Settings ← Dashboards ← ⋮ (أعلى اليمين) ← Resources ← Add resource**: الرابط `/local/videohub-xy-card.js` والنوع **JavaScript module**.
+3. افتح لوحة التحكم ← تعديل ← **Add card ← Manual** والصق:
+```yaml
+type: custom:videohub-xy-card
+title: Videohub 40x40 12G
+take_mode: true
+protected: [1, 2, 3, 4, 40]
+protected_names: [FINAL, IPTV]
+```
+**الاستخدام:** اضغط نقطة التقاطع لتجهيز التوجيه (برتقالي) ثم **TAKE**. وضع **AUTO** يوجّه فوراً. المخارج المحمية (🔒) تحتاج **UNLOCK** وتأكيداً قبل التنفيذ، وتُقفل تلقائياً بعد 60 ثانية. خانة **Filter** تفلتر بالاسم.
+
+خيارات إضافية: `outputs: [..]` و`inputs: [..]` لعرض أرقام محددة فقط، و`height`, `cell`, `label_width`, `header_height` للأبعاد.
