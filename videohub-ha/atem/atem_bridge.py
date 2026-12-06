@@ -46,7 +46,18 @@ class AtemIO:
         return bool(self.sw.connected) or bool(self.sw.atemModel and self.sw.topology.mEs)
     @property
     def model(self): return str(self.sw.atemModel or "ATEM")
-    def num_mes(self): return int(self.sw.topology.mEs or 1)
+    def num_mes(self):
+        # The topology packet is misread by the library on some firmware: count only the M/Es
+        # that really report a program source (max 4).
+        n = min(int(self.sw.topology.mEs or 1), 4)
+        real = 0
+        for me in range(n):
+            try:
+                if self.sw.programInput[me].videoSource.value is not None:
+                    real = me + 1
+            except Exception:
+                break
+        return real or min(n, 2)
     def num_dsks(self):
         if self.dsks is not None:
             return self.dsks
@@ -145,11 +156,29 @@ class Bridge:
             self.pub(f"{self.disc}/button/atem/dsk{n}_auto/config", json.dumps({
                 **base, "name": f"DSK{n} AUTO", "unique_id": f"atem_dsk{n}_auto",
                 "command_topic": f"atem/dsk/{n}/auto/set", "payload_press": "PRESS"}))
+        self.cleanup(io)
         for i, name in io.macros():
             self.pub(f"{self.disc}/button/atem/macro{i + 1}/config", json.dumps({
                 **base, "name": f"Macro {i + 1} {name}", "unique_id": f"atem_macro{i + 1}",
                 "command_topic": f"atem/macro/{i + 1}/run", "payload_press": "PRESS",
                 "icon": "mdi:play-box"}))
+
+    def cleanup(self, io):
+        """Remove retained discovery configs of entities that no longer exist (empty payload)."""
+        for me in range(io.num_mes(), 12):
+            n = me + 1
+            for kind in ("program", "preview"):
+                self.pub(f"{self.disc}/select/atem/me{n}_{kind}/config", "")
+            for act in ("cut", "auto"):
+                self.pub(f"{self.disc}/button/atem/me{n}_{act}/config", "")
+        for k in range(io.num_dsks(), 12):
+            n = k + 1
+            self.pub(f"{self.disc}/switch/atem/dsk{n}_onair/config", "")
+            self.pub(f"{self.disc}/button/atem/dsk{n}_auto/config", "")
+        used = {i + 1 for i, _ in io.macros()}
+        for n in range(1, 101):
+            if n not in used:
+                self.pub(f"{self.disc}/button/atem/macro{n}/config", "")
 
     def poll(self):
         """Publish discovery when sources/macros change, then publish changed state."""
@@ -229,7 +258,7 @@ def main():
     c.will_set(STATUS, "offline", retain=True)
     io = AtemIO(a.atem, a.dsks)
     br = Bridge(io, c, allow_control=a.allow_control)
-    log.info("atem_bridge build 5")
+    log.info("atem_bridge build 6")
     log.info("control %s", "ENABLED" if a.allow_control else "DISABLED (read-only)")
 
     def on_connect(cl, userdata, flags, rc, *_):

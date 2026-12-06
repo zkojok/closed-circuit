@@ -39,6 +39,8 @@ assert c.p["atem/dsk/2/onair/state"] == "ON" and c.p["atem/dsk/1/onair/state"] =
 d = json.loads(c.p["homeassistant/select/atem/me1_program/config"])
 assert d["options"] == ["CAM 1", "CAM 2", "CAM 2 (3)", "Color Bars"], d["options"]
 assert "homeassistant/button/atem/macro5/config" in c.p and "homeassistant/switch/atem/dsk2_onair/config" in c.p
+assert c.p["homeassistant/select/atem/me3_program/config"] == "" and c.p["homeassistant/button/atem/dsk3_auto/config"] == ""   # stale entities removed
+assert c.p["homeassistant/button/atem/macro2/config"] == "" and c.p["homeassistant/button/atem/macro5/config"] != ""
 b.handle("atem/me/1/preview/set", b"Color Bars"); b.handle("atem/me/1/program/set", "CAM 2 (3)")
 b.handle("atem/me/1/cut/set", b"PRESS"); b.handle("atem/me/2/auto/set", b"PRESS")
 b.handle("atem/dsk/1/onair/set", b"ON"); b.handle("atem/dsk/2/auto/set", b"PRESS"); b.handle("atem/macro/5/run", b"PRESS")
