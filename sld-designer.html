@@ -612,25 +612,33 @@ function modsOf(dev,poles,In){ // approximate DIN width in 17.5 mm modules
 }
 function layoutPlan(b){
   const fr=b._root||b._feed, units=[];
+  const pick=(user,auto)=>user>0?{m:+user,auto:false}:{m:auto,auto:true};
   const mm=modsOf('MCB',fr.res.poles,rating(fr.res.In));
-  units.push({k:'iso',m:fr.res.In>63?mm+2:mm,t1:'Main',t2:fr.res.poles+' '+rating(fr.res.In)+' A',ref:'Q0',nm:'Main switch'});
+  const mi=pick(b.modMain,fr.res.In>63?mm+2:mm);
+  units.push({k:'iso',m:mi.m,auto:mi.auto,t1:'Main',t2:fr.res.poles+' '+rating(fr.res.In)+' A',ref:'Q0',nm:'Main switch'});
   if(!b._feed){
-    units.push({k:'rcd',m:mm,t1:'RCD S',t2:'300 mA',ref:'F1',nm:'Main RCD '+fr.res.poles+' '+rating(fr.res.In)+' A'});
-    units.push({k:'spd',m:b._ph===3?4:2,t1:'SPD',t2:'Type 2',ref:'F2',nm:'Surge protection'});
+    const rr=pick(b.modRcd,mm), sp=pick(b.modSpd,b._ph===3?4:2);
+    units.push({k:'rcd',m:rr.m,auto:rr.auto,t1:'RCD S',t2:'300 mA',ref:'F1',nm:'Main RCD '+fr.res.poles+' '+rating(fr.res.In)+' A'});
+    units.push({k:'spd',m:sp.m,auto:sp.auto,t1:'SPD',t2:'Type 2',ref:'F2',nm:'Surge protection'});
   }
   b._rows.forEach((r,i)=>{
-    const q=r.res, m=modsOf(q.dev,q.poles,q.In), addRcd=r.rcd&&q.dev!=='RCBO';
+    const q=r.res, cfg=r.kind==='c'?r.c:r.board, mq=pick(cfg&&(r.kind==='c'?cfg.mod:cfg.modFeed),modsOf(q.dev,q.poles,q.In)), addRcd=r.rcd&&q.dev!=='RCBO';
     const nm=r.name.replace('→ ','');
-    units.push({k:q.dev==='RCBO'?'rcbo':'mcb',m:m,t1:q.curve+q.In,t2:q.poles+(q.dev==='RCBO'?' RCBO':''),ref:'Q'+(i+1),nm:nm,
-      rcd:addRcd?{m:q.poles==='4P'?4:2}:null,sub:r.kind==='b'});
+    const rc=addRcd?pick(r.c&&r.c.modR,q.poles==='4P'?4:2):null;
+    units.push({k:q.dev==='RCBO'?'rcbo':'mcb',m:mq.m,auto:mq.auto,t1:q.curve+q.In,t2:q.poles+(q.dev==='RCBO'?' RCBO':''),ref:'Q'+(i+1),nm:nm,
+      rcd:rc,sub:r.kind==='b'});
   });
-  const total=units.reduce((a,u)=>a+u.m+(u.rcd?u.rcd.m:0),0);
-  const need=Math.ceil(total*1.2);
-  const pack=cap=>{const rows=[[]],fill=[0];units.forEach(u=>{const w=u.m+(u.rcd?u.rcd.m:0);let r=rows.length-1;if(fill[r]+w>cap){rows.push([]);fill.push(0);r++}rows[r].push(u);fill[r]+=w});return {rows,fill}};
-  let cap=12,pk=pack(cap);
-  const fits=(c,pk)=>pk.rows.length<=4&&Math.max(...units.map(u=>u.m+(u.rcd?u.rcd.m:0)))<=c&&pk.fill.reduce((a,x)=>a+Math.max(0,c-x),0)>=need-total;
-  for(const c of [12,18,24]){cap=c;pk=pack(c);if(fits(c,pk))break}
-  return {cap,rows:pk.rows,fill:pk.fill,total,units};
+  const uw=u=>u.m+(u.rcd?u.rcd.m:0);
+  const total=units.reduce((a,u)=>a+uw(u),0), need=Math.ceil(total*1.2), widest=Math.max(...units.map(uw));
+  const pack=cap=>{const rows=[[]],fill=[0];units.forEach(u=>{const w=uw(u);let r=rows.length-1;if(fill[r]+w>cap){rows.push([]);fill.push(0);r++}rows[r].push(u);fill[r]+=w});return {rows,fill}};
+  let cap, pk;
+  if(b.modRow>0){cap=Math.max(+b.modRow,widest);pk=pack(cap)}
+  else{
+    cap=24;pk=pack(24);
+    for(const c of [12,18,24]){if(c<widest)continue;const t=pack(c);cap=c;pk=t;if(t.rows.length<=4&&t.fill.reduce((a,x)=>a+Math.max(0,c-x),0)>=need-total)break}
+    if(cap<widest){cap=widest;pk=pack(cap)}
+  }
+  return {cap,rows:pk.rows,fill:pk.fill,total,units,anyAuto:units.some(u=>u.auto||(u.rcd&&u.rcd.auto))};
 }
 const KCOL={iso:'#CBD5E1',rcd:'#FDE68A',spd:'#FECACA',mcb:'#E2E8F0',rcbo:'#BBF7D0'};
 function layoutSheet(b,no,tot){
@@ -655,11 +663,11 @@ function layoutSheet(b,no,tot){
       const w=u.m*mw, cx=x+w/2;
       s+=RC(x+1,y0,w-2,dh,{f:KCOL[u.k],c:'#111',w:1.6,rx:3});
       s+=RC(x+w/2-7,y0+10,14,26,{f:u.k==='iso'?'#DC2626':'#111',c:'#111',w:1}); // handle
-      s+=T(cx,y0+dh-34,u.t1,{s:Math.min(15,w/3.2),w:700})+T(cx,y0+dh-14,u.t2,{s:Math.min(11,w/3.8)});
+      s+=T(cx,y0+dh-34,u.t1,{s:Math.min(15,w/3.2),w:700})+T(cx,y0+dh-14,u.t2+(u.auto?' *':''),{s:Math.min(11,w/3.8)})+T(cx,y0+22+30,u.m+' M',{s:Math.min(11,w/3.8),c:'#555'});
       s+=lab(cx,y0+dh+22,u);
       x+=w;
       if(u.rcd){const w2=u.rcd.m*mw,c2=x+w2/2;
-        s+=RC(x+1,y0,w2-2,dh,{f:KCOL.rcd,c:'#111',w:1.6,rx:3})+RC(c2-7,y0+10,14,26,{f:'#111'})+T(c2,y0+dh-34,'RCD',{s:Math.min(15,w2/3.2),w:700})+T(c2,y0+dh-14,'30 mA',{s:Math.min(11,w2/3.8)})+T(c2,y0+dh+22,u.ref,{s:12,w:700})+T(c2,y0+dh+36,'RCD add-on',{s:10});
+        s+=RC(x+1,y0,w2-2,dh,{f:KCOL.rcd,c:'#111',w:1.6,rx:3})+RC(c2-7,y0+10,14,26,{f:'#111'})+T(c2,y0+dh-34,'RCD',{s:Math.min(15,w2/3.2),w:700})+T(c2,y0+dh-14,'30 mA'+(u.rcd.auto?' *':''),{s:Math.min(11,w2/3.8)})+T(c2,y0+52,u.rcd.m+' M',{s:Math.min(11,w2/3.8),c:'#555'})+T(c2,y0+dh+22,u.ref,{s:12,w:700})+T(c2,y0+dh+36,'RCD add-on',{s:10});
         x+=w2}
     });
     for(let sp=x;sp<ox+bw-0.5;sp+=mw){s+=RC(sp+2,y0+4,mw-4,dh-8,{f:'none',c:'#9CA3AF',w:1,d:'4 4',rx:3})}
@@ -670,9 +678,11 @@ function layoutSheet(b,no,tot){
   s+=RC(ox,by,bw,12,{f:'#BFDBFE',c:'#1D4ED8',w:1})+T(ox-8,by+10,'N',{a:'end',s:11,w:700,c:'#1D4ED8'});
   s+=RC(ox,by+18,bw,12,{f:'#BBF7D0',c:'#15803D',w:1})+T(ox-8,by+28,'PE',{a:'end',s:11,w:700,c:'#15803D'});
   // legend
-  const lx=40, ly=SH-78;
+  const lx=40, ly=SH-92;
   [['iso','Main switch'],['rcd','RCD'],['spd','SPD'],['mcb','MCB / MCCB'],['rcbo','RCBO']].forEach(([k,t],i)=>{s+=RC(lx+i*150,ly,22,16,{f:KCOL[k],c:'#111',w:1})+T(lx+i*150+30,ly+13,t,{a:'start',s:11})});
-  s+=T(lx,ly+36,'Dashed = spare space (20% recommended). Widths are approximate; MCCBs usually mount on a plate. Check device dimensions with the manufacturer. Enclosure ≈ '+Math.round(cap*17.5+110)+' × '+Math.round(nr*150+170)+' mm (W × H, indicative).',{a:'start',s:11,c:'#555'});
+  const note='Dashed = spare space (20% recommended). Module widths are as entered in the editor'+(pl.anyAuto?'; * = not entered, estimated (set the modules in the editor)':'')+'. Check device dimensions with the manufacturer. Enclosure ≈ '+Math.round(cap*17.5+110)+' × '+Math.round(nr*150+170)+' mm (W × H, indicative).';
+  const cut=note.lastIndexOf(' ',150);
+  s+=T(lx,ly+34,note.slice(0,cut),{a:'start',s:11,c:'#555'})+T(lx,ly+48,note.slice(cut+1),{a:'start',s:11,c:'#555'});
   return svgWrap(s);
 }
 
@@ -733,6 +743,8 @@ const inp=(k,v,lab,type,extra)=>`<label>${lab}<input data-k="${k}" type="${type|
 const sel=(k,v,lab,opts)=>`<label>${lab}<select data-k="${k}">${opts.map(o=>Array.isArray(o)?opt(o[0],v,o[1]):opt(o,v)).join('')}</select></label>`;
 const chk=(k,v,lab)=>`<label class="chk"><input type="checkbox" data-k="${k}"${v?' checked':''}> ${lab}</label>`;
 const METH=[['B','B conduit'],['E','E tray/air'],['D','D buried']], MAT=[['cu','Cu'],['al','Al']];
+const MODS=[[0,'Auto (estimate)'],1,2,3,4,5,6,7,8,9,10,12];
+const parentIsBoard=b=>!!S.boards.find(x=>x.id===b.parent);
 function editor(){
   const P=S.project,g=S.grid,n=S.gen,v=S.inv,t=S.set;
   let h='';
@@ -765,8 +777,8 @@ function editor(){
   };
   S.boards.forEach((b,bi)=>{
     h+=`<details open><summary>Board: ${esc(b.name)} <small style="color:var(--muted);font-weight:400">(${b.circuits.length} circuits)</small></summary><div class="box">
-    <div class="g">${inp('b.'+bi+'.name',b.name,'Name')}${sel('b.'+bi+'.parent',b.parent,'Fed from',parentOpts(b))}${sel('b.'+bi+'.ph',b.ph,'Phases',[[1,'1-phase'],[3,'3-phase']])}${inp('b.'+bi+'.ks',b.ks,'Diversity ks','number',' step="0.05" min="0.1" max="1"')}${inp('b.'+bi+'.len',b.len,'Feeder length (m)','number')}${sel('b.'+bi+'.method',b.method,'Feeder install.',METH)}${sel('b.'+bi+'.mat',b.mat,'Feeder conductor',MAT)}</div>
-    <table class="ct"><tr><th>Circuit</th><th>Type</th><th>kW</th><th>m</th><th>Phase</th><th>Inst.</th><th>Mat</th><th title="30 mA RCD">30mA</th><th></th></tr>
+    <div class="g">${inp('b.'+bi+'.name',b.name,'Name')}${sel('b.'+bi+'.parent',b.parent,'Fed from',parentOpts(b))}${sel('b.'+bi+'.ph',b.ph,'Phases',[[1,'1-phase'],[3,'3-phase']])}${inp('b.'+bi+'.ks',b.ks,'Diversity ks','number',' step="0.05" min="0.1" max="1"')}${inp('b.'+bi+'.len',b.len,'Feeder length (m)','number')}${sel('b.'+bi+'.modMain',b.modMain||0,'Main switch modules',MODS)}${!parentIsBoard(b)?sel('b.'+bi+'.modRcd',b.modRcd||0,'Main RCD modules',MODS)+sel('b.'+bi+'.modSpd',b.modSpd||0,'SPD modules',MODS):''}${parentIsBoard(b)?sel('b.'+bi+'.modFeed',b.modFeed||0,'Feeder breaker modules (in parent)',MODS):''}${sel('b.'+bi+'.modRow',b.modRow||0,'Enclosure modules / row',[[0,'Auto'],12,18,24,36])}${sel('b.'+bi+'.method',b.method,'Feeder install.',METH)}${sel('b.'+bi+'.mat',b.mat,'Feeder conductor',MAT)}</div>
+    <table class="ct"><tr><th>Circuit</th><th>Type</th><th>kW</th><th>m</th><th>Phase</th><th>Inst.</th><th>Mat</th><th title="30 mA RCD">30mA</th><th title="DIN modules of the breaker">Mod</th><th title="DIN modules of the add-on RCD">RCD mod</th><th></th></tr>
     ${b.circuits.map((c,ci)=>{const k='c.'+bi+'.'+ci+'.';return `<tr>
       <td><input data-k="${k}name" value="${esc(c.name)}"></td>
       <td><select data-k="${k}type">${Object.entries(TYPES).map(([id,t])=>opt(id,c.type,t.n)).join('')}</select></td>
@@ -776,6 +788,8 @@ function editor(){
       <td style="width:46px"><select data-k="${k}method">${['B','E','D'].map(x=>opt(x,c.method)).join('')}</select></td>
       <td style="width:50px"><select data-k="${k}mat">${MAT.map(x=>opt(x[0],c.mat,x[1])).join('')}</select></td>
       <td style="width:34px;text-align:center"><input type="checkbox" data-k="${k}rcd"${c.rcd?' checked':''}></td>
+      <td style="width:56px"><select data-k="${k}mod">${MODS.map(x=>Array.isArray(x)?opt(x[0],c.mod||0,'Auto'):opt(x,c.mod||0)).join('')}</select></td>
+      <td style="width:56px"><select data-k="${k}modR"${c.rcd?'':' disabled'}>${MODS.map(x=>Array.isArray(x)?opt(x[0],c.modR||0,'Auto'):opt(x,c.modR||0)).join('')}</select></td>
       <td style="width:26px"><button class="rm" data-act="delc" data-b="${bi}" data-c="${ci}" title="Delete">✕</button></td></tr>`}).join('')}
     </table>
     <div class="sub"><button data-act="addc" data-b="${bi}">+ Circuit</button><button class="rm" data-act="delb" data-b="${bi}">Delete board</button></div>
@@ -787,7 +801,7 @@ function editor(){
 }
 function setVal(k,el){
   let v=el.type==='checkbox'?el.checked:el.value;
-  if(el.type==='number'||/\.(ph|bv|amb)$/.test(k)) v=v===''?0:+v;
+  if(el.type==='number'||/\.(ph|bv|amb|mod|modR|modMain|modRcd|modSpd|modFeed|modRow)$/.test(k)) v=v===''?0:+v;
   const p=k.split('.');
   let o;
   if(p[0]==='b'){o=S.boards[+p[1]];o[p[2]]=v;return p[2]==='name'?'soft-name':p[2]==='ph'||p[2]==='parent'?'hard':'soft'}
