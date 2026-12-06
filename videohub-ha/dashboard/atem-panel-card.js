@@ -5,15 +5,21 @@
  *   hot_punch: false      # (default off) true = clicking a PROGRAM button cuts straight to it
  *   dsk_layout: per_me    # per_me = each DSK above the M/E with the same number (default); top = all DSKs on top
  *   reverse_me: true      # M/E 2 above M/E 1 like the hardware panel (default); false = M/E 1 first
+ *   externals:            # ATEM sources fed by the Videohub: label -> router output number
+ *     EXT 1: 1
+ *     EXT 2: 25
+ *     EXT 3: 10
  *   zoom: 1.2
  *
  * DSK blocks have FILL and KEY source buses; while a DSK is ON AIR changing its source needs hot_punch: true.
+ * Click an `externals` source on PREVIEW: a list of all router sources opens; the pick is routed on the Videohub
+ * (needs the Videohub bridge entities) and the source goes to PREVIEW. If it is ON AIR you are asked to confirm.
  * Reads the entities created by the bridge (matched by friendly name):
  *   "ME1 Program" / "ME1 Preview" (select), "ME1 CUT" / "ME1 AUTO" (button),
  *   "DSK1 On Air" (switch), "DSK1 AUTO" (button), "Macro 3 Name" (button).
  * Pure ASCII source.
  */
-const ATEM_VERSION = '1.3.0';
+const ATEM_VERSION = '1.4.0';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 class AtemPanelCard extends HTMLElement {
@@ -34,9 +40,22 @@ class AtemPanelCard extends HTMLElement {
 
   set hass(h) { this._hass = h; this._render(); }
 
+  // externals: { "EXT 1": 1, "EXT 2": 25 }  ATEM source label -> Videohub output number that feeds it
+  _ext(label) {
+    const ex = this._config.externals || {};
+    for (const k of Object.keys(ex)) if (k.toLowerCase() === String(label).toLowerCase()) return Number(ex[k]);
+    return undefined;
+  }
+  _extSrc(d, label) {
+    const n = this._ext(label), v = n != null && d.vh[n];
+    if (!v) return '';
+    const m = String(v.state).match(/^\d+ - (.*)$/);
+    return m ? m[1] : '';
+  }
+
   _collect() {
     const st = (this._hass && this._hass.states) || {};
-    const d = { mes: {}, dsks: {}, macros: [] };
+    const d = { mes: {}, dsks: {}, macros: [], vh: {} };
     for (const id of Object.keys(st)) {
       const o = st[id];
       const name = (o.attributes && o.attributes.friendly_name) || '';
@@ -47,6 +66,9 @@ class AtemPanelCard extends HTMLElement {
         me[m[2].toLowerCase()] = { id, state: o.state, options: o.attributes.options || [] };
       } else if (dom === 'button' && (m = name.match(/(?:^|\s)ME(\d+) (CUT|AUTO)$/))) {
         (d.mes[m[1]] = d.mes[m[1]] || {})[m[2].toLowerCase()] = { id };
+      } else if (dom === 'select' && (m = name.match(/(?:^|\s)Out (\d+) (.+)$/)) &&
+                 (o.attributes.options || []).some((x) => /^\d+ - /.test(x))) {
+        d.vh[Number(m[1])] = { id, name: m[2], state: o.state, options: o.attributes.options };
       } else if (dom === 'select' && (m = name.match(/(?:^|\s)DSK(\d+) (Fill|Key)$/))) {
         (d.dsks[m[1]] = d.dsks[m[1]] || {})[m[2].toLowerCase()] = { id, state: o.state, options: o.attributes.options || [] };
       } else if (dom === 'switch' && (m = name.match(/(?:^|\s)DSK(\d+) On Air$/))) {
@@ -75,11 +97,16 @@ class AtemPanelCard extends HTMLElement {
     const sig = JSON.stringify([meKeys, meKeys.map((k) => [d.mes[k].program.state, d.mes[k].preview && d.mes[k].preview.state,
       d.mes[k].program.options]), Object.keys(d.dsks).map((k) => [d.dsks[k].onair && d.dsks[k].onair.on,
         d.dsks[k].fill && d.dsks[k].fill.state, d.dsks[k].key && d.dsks[k].key.state]),
-      d.macros.map((x) => x.name), this._config.zoom]);
+      d.macros.map((x) => x.name), this._config.zoom, this._picker && [this._picker.opt, this._picker.me],
+      Object.keys(this._config.externals || {}).map((k) => this._extSrc(d, k))]);
     if (sig === this._sig) return;
     this._sig = sig;
     this._d = d;
-    const btn = (o, cls, act, i, k) => `<button class="src ${cls}" data-a="${act}" data-i="${i}" data-me="${k}" title="${esc(o)}">${esc(o)}</button>`;
+    const btn = (o, cls, act, i, k) => {
+      const ext = this._ext(o) != null, cur = ext ? this._extSrc(d, o) : '';
+      return `<button class="src ${ext ? 'ext' : ''} ${cls}" data-a="${act}" data-i="${i}" data-me="${k}" title="${esc(o)}${cur ? ' <- ' + esc(cur) : ''}">` +
+        `${esc(o)}${ext ? `<small>${esc(cur || '...')}</small>` : ''}</button>`;
+    };
     const row = (k, cur, act, cls) => d.mes[k].program.options.map((o, i) => btn(o, o === cur ? cls : '', act, i, k)).join('');
     const meArr = meKeys.map((k) => {
       const m = d.mes[k];
@@ -119,6 +146,16 @@ class AtemPanelCard extends HTMLElement {
 
     const macros = d.macros.length ? '<div class="mac"><div class="lbl">MACROS</div><div class="mrow">' + d.macros.map((x, i) =>
       `<button class="ctl" data-a="macro" data-i="${i}" title="${esc(x.name)}">${x.n}. ${esc(x.name)}</button>`).join('') + '</div></div>' : '';
+    let picker = '';
+    if (this._picker && d.vh[this._ext(this._picker.opt)]) {
+      const v = d.vh[this._ext(this._picker.opt)], cur = v.state;
+      picker = `<div class="ov" data-a="pcancel"><div class="pk" data-a="pstop">` +
+        `<div class="pkh"><b>${esc(this._picker.opt)}</b> &nbsp;&larr; route a source (router OUT ${esc(String(this._ext(this._picker.opt)).padStart(2, '0'))} ${esc(v.name)})</div>` +
+        `<input class="pq" id="pq" placeholder="Filter..." />` +
+        `<div class="pg" id="pg">${v.options.map((o, i) => `<button class="src ${o === cur ? 'prev' : ''}" data-a="ppick" data-i="${i}" title="${esc(o)}">${esc(o.replace(/^\d+ - /, ''))}</button>`).join('')}</div>` +
+        `<div class="pf"><button class="ctl" data-a="pkeep">KEEP CURRENT (just preview)</button><button class="ctl" data-a="pcancel">CANCEL</button></div>` +
+        `</div></div>`;
+    } else { this._picker = null; }
     const z = Number(this._config.zoom) || 1;
     this.shadowRoot.innerHTML = `<style>
       :host{display:block}
@@ -155,12 +192,49 @@ class AtemPanelCard extends HTMLElement {
       .mac{margin-top:6px;border-top:1px solid #33363b;padding-top:8px}
       .mrow{display:flex;gap:6px;flex-wrap:wrap}
       .toast{color:#e0a030;min-height:1.2em;font-size:.85em}
+      .src small{display:block;font-size:.72em;opacity:.8;overflow:hidden;text-overflow:ellipsis}
+      .src.ext{border-color:#5b7cc4}
+      .ov{position:fixed;inset:0;background:#000a;z-index:20;display:flex;align-items:center;justify-content:center}
+      .pk{background:#1b1c1e;border:1px solid #484c53;border-radius:8px;padding:14px;width:min(760px,94vw);max-height:86vh;display:flex;flex-direction:column;gap:10px}
+      .pkh{font-size:1.05em}
+      .pq{background:#2a2c30;border:1px solid #484c53;color:#e6e8eb;border-radius:4px;padding:6px 8px;font-size:inherit}
+      .pg{overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(110px*var(--z)),1fr));gap:5px}
+      .pf{display:flex;gap:8px;justify-content:flex-end}
     </style>
     <ha-card>
       <div class="top"><span class="title">${esc(this._config.title)}</span><span class="toast" id="toast"></span></div>
-      <div class="main"><div class="mes">${stack}</div>      </div>${macros}
+      <div class="main"><div class="mes">${stack}</div>      </div>${macros}${picker}
     </ha-card>`;
     this.shadowRoot.querySelector('ha-card').addEventListener('click', (e) => this._click(e));
+  }
+
+  _onAir(d) {
+    const on = new Set();
+    Object.keys(d.mes).forEach((k) => { if (d.mes[k].program) on.add(String(d.mes[k].program.state).toLowerCase()); });
+    Object.keys(d.dsks).forEach((k) => {
+      const x = d.dsks[k];
+      if (x.onair && x.onair.on) { if (x.fill) on.add(String(x.fill.state).toLowerCase()); if (x.key) on.add(String(x.key.state).toLowerCase()); }
+    });
+    return on;
+  }
+
+  _finishPick(index) {
+    const d = this._d, pk = this._picker;
+    if (!pk) return;
+    const outN = this._ext(pk.opt), v = d.vh[outN], me = d.mes[pk.me], h = this._hass;
+    if (index != null && v) {
+      const option = v.options[index];
+      if (option !== v.state) {
+        if (this._onAir(d).has(String(pk.opt).toLowerCase()) &&
+            !window.confirm(pk.opt + ' is ON AIR now.\nRouting a different source to it will change the picture on air.\n\nContinue?')) {
+          return;
+        }
+        h.callService('select', 'select_option', { entity_id: v.id, option });
+        this._toast(pk.opt + ' <- ' + option.replace(/^\d+ - /, ''));
+      }
+    }
+    if (me && me.preview) h.callService('select', 'select_option', { entity_id: me.preview.id, option: pk.opt });
+    this._picker = null; this._sig = ''; this._render();
   }
 
   _toast(m) {
@@ -169,10 +243,25 @@ class AtemPanelCard extends HTMLElement {
   }
 
   _click(e) {
+    if (e.target.classList && e.target.classList.contains('ov')) { this._picker = null; this._sig = ''; this._render(); return; }
     const b = e.target.closest('button[data-a]');
     if (!b || !this._d) return;
     const a = b.dataset.a, d = this._d, me = d.mes[b.dataset.me || this._me], h = this._hass;
     const call = (dom, svc, data) => h.callService(dom, svc, data);
+    if (a === 'pstop') return;
+    if (a === 'pcancel') { this._picker = null; this._sig = ''; this._render(); return; }
+    if (a === 'pkeep' || a === 'ppick') { this._finishPick(a === 'ppick' ? Number(b.dataset.i) : null); return; }
+    if (a === 'prev' && this._ext(me.program.options[Number(b.dataset.i)]) != null &&
+        d.vh[this._ext(me.program.options[Number(b.dataset.i)])]) {
+      this._picker = { opt: me.program.options[Number(b.dataset.i)], me: b.dataset.me };
+      this._sig = ''; this._render();
+      const q = this.shadowRoot.getElementById('pq');
+      if (q) q.addEventListener('input', () => {
+        const t = q.value.toLowerCase();
+        this.shadowRoot.querySelectorAll('#pg button').forEach((x) => { x.style.display = x.textContent.toLowerCase().includes(t) ? '' : 'none'; });
+      });
+      return;
+    }
     if (a === 'prev' || a === 'prog') {
       const opt = me.program.options[Number(b.dataset.i)];
       if (a === 'prog' && !this._config.hot_punch) { this._toast('Hot punch is off: set PREVIEW then CUT/AUTO'); return; }
