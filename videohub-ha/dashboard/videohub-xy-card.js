@@ -18,7 +18,7 @@
  *   preview_width: 200                 # thumbnail width in px (default 200)
  *   preview_view: live                 # live | auto
  */
-const VH_VERSION = '1.6.0';
+const VH_VERSION = '1.6.1';
 
 const VH_LOCK =
   '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M12 1a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5zm-3 8V6a3 3 0 1 1 6 0v3z"/></svg>';
@@ -482,9 +482,9 @@ class VideohubPanelCard extends VideohubXYCard {
   .key.air, .key.d.air { background:linear-gradient(#b91c1c, #7f1212) !important; border-color:#ef4444 !important; color:#fff; }
   .key.air::after { background:#ef4444 !important; box-shadow:0 0 8px #ef4444; }
   .key.air em, .key.air small { color:#fecaca !important; }
-  .key.pvw, .key.d.pvw { background:linear-gradient(#15803d, #0d4a24) !important; border-color:#22c55e !important; color:#fff; }
-  .key.pvw::after { background:#22c55e !important; box-shadow:0 0 8px #22c55e; }
-  .key.pvw em, .key.pvw small { color:#bbf7d0 !important; }
+  .key.pvw, .key.d.pvw { background:linear-gradient(#0891b2, #064e63) !important; border-color:#22f0ff !important; color:#fff; }
+  .key.pvw::after { background:#22f0ff !important; box-shadow:0 0 10px #22f0ff; }
+  .key.pvw em, .key.pvw small { color:#a5f9ff !important; }
   .key.off { opacity:.3; cursor:not-allowed; }
   @keyframes blink { 50% { filter:brightness(1.6); } }
   .legend { display:flex; gap:16px; padding:9px 14px; border-top:1px solid var(--vh-grid);
