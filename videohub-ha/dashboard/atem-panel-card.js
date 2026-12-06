@@ -3,7 +3,6 @@
  *   type: custom:atem-panel-card
  *   title: ATEM 2 M/E
  *   hot_punch: false      # (default off) true = clicking a PROGRAM button cuts straight to it
- *   dsk_layout: per_me    # per_me = each DSK above the M/E with the same number (default); top = all DSKs on top
  *   reverse_me: true      # M/E 2 above M/E 1 like the hardware panel (default); false = M/E 1 first
  *   externals:            # ATEM sources fed by the Videohub: label -> router output number
  *     EXT 1: 1
@@ -11,7 +10,8 @@
  *     EXT 3: 10
  *   zoom: 1.2
  *
- * DSK blocks have FILL and KEY source buses; while a DSK is ON AIR changing its source needs hot_punch: true.
+ * Above each M/E: small buttons KEY 1-4 and DSK 1-2; the chosen keyer shows its FILL and KEY buses (+ ON AIR / AUTO).
+ * Changing the source of a keyer that is ON AIR needs hot_punch: true.
  * Click an `externals` source on PREVIEW: a list of all router sources opens; the pick is routed on the Videohub
  * (needs the Videohub bridge entities) and the source goes to PREVIEW. If it is ON AIR you are asked to confirm.
  * Reads the entities created by the bridge (matched by friendly name):
@@ -19,7 +19,7 @@
  *   "DSK1 On Air" (switch), "DSK1 AUTO" (button), "Macro 3 Name" (button).
  * Pure ASCII source.
  */
-const ATEM_VERSION = '1.4.0';
+const ATEM_VERSION = '1.5.0';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 class AtemPanelCard extends HTMLElement {
@@ -55,13 +55,19 @@ class AtemPanelCard extends HTMLElement {
 
   _collect() {
     const st = (this._hass && this._hass.states) || {};
-    const d = { mes: {}, dsks: {}, macros: [], vh: {} };
+    const d = { mes: {}, dsks: {}, macros: [], vh: {}, keys: {} };
     for (const id of Object.keys(st)) {
       const o = st[id];
       const name = (o.attributes && o.attributes.friendly_name) || '';
       let m;
       const dom = id.split('.')[0];
-      if (dom === 'select' && (m = name.match(/(?:^|\s)ME(\d+) (Program|Preview)$/))) {
+      if (dom === 'select' && (m = name.match(/(?:^|\s)ME(\d+) Key(\d+) (Fill|Key)$/))) {
+        const me = (d.keys[m[1]] = d.keys[m[1]] || {});
+        (me[m[2]] = me[m[2]] || {})[m[3].toLowerCase()] = { id, state: o.state, options: o.attributes.options || [] };
+      } else if (dom === 'switch' && (m = name.match(/(?:^|\s)ME(\d+) Key(\d+) On Air$/))) {
+        const me = (d.keys[m[1]] = d.keys[m[1]] || {});
+        (me[m[2]] = me[m[2]] || {}).onair = { id, on: o.state === 'on' };
+      } else if (dom === 'select' && (m = name.match(/(?:^|\s)ME(\d+) (Program|Preview)$/))) {
         const me = (d.mes[m[1]] = d.mes[m[1]] || {});
         me[m[2].toLowerCase()] = { id, state: o.state, options: o.attributes.options || [] };
       } else if (dom === 'button' && (m = name.match(/(?:^|\s)ME(\d+) (CUT|AUTO)$/))) {
@@ -98,7 +104,9 @@ class AtemPanelCard extends HTMLElement {
       d.mes[k].program.options]), Object.keys(d.dsks).map((k) => [d.dsks[k].onair && d.dsks[k].onair.on,
         d.dsks[k].fill && d.dsks[k].fill.state, d.dsks[k].key && d.dsks[k].key.state]),
       d.macros.map((x) => x.name), this._config.zoom, this._picker && [this._picker.opt, this._picker.me],
-      Object.keys(this._config.externals || {}).map((k) => this._extSrc(d, k))]);
+      Object.keys(this._config.externals || {}).map((k) => this._extSrc(d, k)), this._ksel,
+      Object.keys(d.keys).map((m) => Object.keys(d.keys[m]).map((k) => { const x = d.keys[m][k];
+        return [x.onair && x.onair.on, x.fill && x.fill.state, x.key && x.key.state]; }))]);
     if (sig === this._sig) return;
     this._sig = sig;
     this._d = d;
@@ -117,33 +125,34 @@ class AtemPanelCard extends HTMLElement {
         `<button class="ctl cut" data-a="cut" data-me="${k}">CUT</button>` +
         `<button class="ctl auto" data-a="auto" data-me="${k}">AUTO</button></div></div>`;
     });
-    const dskRow = (k, kind, cur) => d.dsks[k][kind].options.map((o, i) =>
-      `<button class="src ${o === cur ? 'prev' : ''}" data-a="dsk${kind}" data-i="${i}" data-k="${k}" title="${esc(o)}">${esc(o)}</button>`).join('');
+    // Keyer panel above each M/E: small buttons KEY 1..4 (that M/E) and DSK 1..2; the selected keyer shows its FILL / KEY buses.
     const dskKeys = Object.keys(d.dsks).sort((a, b) => a - b);
-    const dskArr = dskKeys.map((k) => {
-      const x = d.dsks[k], on = x.onair && x.onair.on;
-      const buses = (x.fill || x.key) ? '<div class="buses">' +
-        (x.fill ? `<div class="bus"><div class="lbl">FILL</div><div class="grid">${dskRow(k, 'fill', x.fill.state)}</div></div>` : '') +
-        (x.key ? `<div class="bus"><div class="lbl">KEY</div><div class="grid">${dskRow(k, 'key', x.key.state)}</div></div>` : '') + '</div>' : '<div class="buses"></div>';
-      return `<div class="meb dskb"><div class="mel">DSK ${k}</div>${buses}<div class="trans"><div class="lbl">KEYER</div>` +
-        `<button class="ctl ${on ? 'onair' : ''}" data-a="dskair" data-k="${k}">${on ? 'ON AIR' : 'OFF AIR'}</button>` +
-        `<button class="ctl auto" data-a="dskauto" data-k="${k}">AUTO</button></div></div>`;
-    });
-    // Layout: like the hardware panel - highest M/E on top; each DSK sits above the M/E with the same number
-    // (dsk_layout: per_me, default) or all DSKs above everything (dsk_layout: top). reverse_me: false = M/E 1 first.
+    this._ksel = this._ksel || {};
+    const kbus = (kind, ent, cur, mk, sel) => ent ?
+      `<div class="bus"><div class="lbl">${kind === 'fill' ? 'FILL' : 'KEY'}</div><div class="grid">` +
+      ent.options.map((o, i) => `<button class="src ${o === cur ? 'prev' : ''}" data-a="k${kind}" data-i="${i}" data-me="${mk}" data-v="${sel}" title="${esc(o)}">${esc(o)}</button>`).join('') +
+      '</div></div>' : '';
+    const kpanel = (mk) => {
+      const ups = Object.keys(d.keys[mk] || {}).sort((a, b) => a - b).map((n) => ['k:' + n, 'KEY ' + n, d.keys[mk][n]]);
+      const dk = dskKeys.map((n) => ['d:' + n, 'DSK ' + n, d.dsks[n]]);
+      const all = ups.concat(dk);
+      if (!all.length) return '';
+      let sel = this._ksel[mk];
+      if (!all.some((x) => x[0] === sel)) sel = all[0][0];
+      const cur = all.find((x) => x[0] === sel)[2], isD = sel[0] === 'd';
+      const tabs = all.map((x) => `<button class="tab ${x[0] === sel ? 'sel' : ''} ${x[2].onair && x[2].onair.on ? 'live' : ''}" data-a="ksel" data-me="${mk}" data-v="${x[0]}">${x[1]}</button>`).join('');
+      const on = cur.onair && cur.onair.on;
+      return `<div class="meb kyb"><div class="mel">KEYERS (M/E ${mk})</div>` +
+        `<div class="buses"><div class="tabs">${tabs}</div>` +
+        kbus('fill', cur.fill, cur.fill && cur.fill.state, mk, sel) + kbus('key', cur.key, cur.key && cur.key.state, mk, sel) + '</div>' +
+        `<div class="trans"><div class="lbl">${esc(all.find((x) => x[0] === sel)[1])}</div>` +
+        `<button class="ctl ${on ? 'onair' : ''}" data-a="kair" data-me="${mk}" data-v="${sel}">${on ? 'ON AIR' : 'OFF AIR'}</button>` +
+        (isD ? `<button class="ctl auto" data-a="kauto" data-me="${mk}" data-v="${sel}">AUTO</button>` : '') + '</div></div>';
+    };
+    // Layout: like the hardware panel - highest M/E on top; keyers panel above each M/E (reverse_me: false = M/E 1 first)
     const rev = this._config.reverse_me !== false;
     const meOrder = rev ? [...meKeys].reverse() : [...meKeys];
-    const meHtml = (k) => meArr[meKeys.indexOf(k)];
-    const dskHtml = (k) => dskArr[dskKeys.indexOf(k)] || '';
-    let stack;
-    if (this._config.dsk_layout === 'top') {
-      stack = (rev ? [...dskKeys].reverse() : dskKeys).map(dskHtml).join('') + meOrder.map(meHtml).join('');
-    } else {
-      const used = new Set(), parts = [];
-      meOrder.forEach((k) => { if (dskKeys.includes(k)) { parts.push(dskHtml(k)); used.add(k); } parts.push(meHtml(k)); });
-      stack = dskKeys.filter((k) => !used.has(k)).map(dskHtml).join('') + parts.join('');
-    }
-
+    const stack = meOrder.map((k) => kpanel(k) + meArr[meKeys.indexOf(k)]).join('');
     const macros = d.macros.length ? '<div class="mac"><div class="lbl">MACROS</div><div class="mrow">' + d.macros.map((x, i) =>
       `<button class="ctl" data-a="macro" data-i="${i}" title="${esc(x.name)}">${x.n}. ${esc(x.name)}</button>`).join('') + '</div></div>' : '';
     let picker = '';
@@ -165,6 +174,10 @@ class AtemPanelCard extends HTMLElement {
       .tabs{display:flex;gap:6px}
       .tab{background:#2a2c30;border:1px solid #3a3d43;color:#aeb3bb;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:inherit}
       .tab.sel{background:#3a6df0;border-color:#3a6df0;color:#fff}
+      .tab.live{border-color:#e5312b;color:#ff8a85}
+      .tab.sel.live{background:#e5312b;border-color:#ff6a65;color:#fff}
+      .kyb .tabs{margin-bottom:8px;flex-wrap:wrap}
+      .kyb .mel{color:#e0a030}
       .main{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
       .mes{flex:1 1 560px;min-width:300px;display:flex;flex-direction:column;gap:14px}
       .meb{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;border:1px solid #33363b;border-radius:6px;padding:10px;position:relative}
@@ -269,14 +282,22 @@ class AtemPanelCard extends HTMLElement {
       if (ent) call('select', 'select_option', { entity_id: ent.id, option: opt });
     } else if (a === 'cut' || a === 'auto') {
       if (me[a]) call('button', 'press', { entity_id: me[a].id });
-    } else if (a === 'dskfill' || a === 'dskkey') {
-      const x = d.dsks[b.dataset.k], ent = a === 'dskfill' ? x.fill : x.key;
-      if (x.onair && x.onair.on && !this._config.hot_punch) { this._toast('DSK is ON AIR: set hot_punch: true to change its source live'); return; }
-      if (ent) call('select', 'select_option', { entity_id: ent.id, option: ent.options[Number(b.dataset.i)] });
-    } else if (a === 'dskair') {
-      const x = d.dsks[b.dataset.k].onair; if (x) call('switch', x.on ? 'turn_off' : 'turn_on', { entity_id: x.id });
-    } else if (a === 'dskauto') {
-      const x = d.dsks[b.dataset.k].auto; if (x) call('button', 'press', { entity_id: x.id });
+    } else if (a === 'ksel') {
+      this._ksel = this._ksel || {}; this._ksel[b.dataset.me] = b.dataset.v; this._sig = ''; this._render();
+    } else if (a === 'kfill' || a === 'kkey' || a === 'kair' || a === 'kauto') {
+      const [t, n] = b.dataset.v.split(':');
+      const x = t === 'k' ? (d.keys[b.dataset.me] || {})[n] : d.dsks[n];
+      if (!x) return;
+      const live = x.onair && x.onair.on;
+      if (a === 'kair') {
+        if (x.onair) call('switch', live ? 'turn_off' : 'turn_on', { entity_id: x.onair.id });
+      } else if (a === 'kauto') {
+        if (x.auto) call('button', 'press', { entity_id: x.auto.id });
+      } else {
+        if (live && !this._config.hot_punch) { this._toast('This keyer is ON AIR: set hot_punch: true to change its source live'); return; }
+        const ent = a === 'kfill' ? x.fill : x.key;
+        if (ent) call('select', 'select_option', { entity_id: ent.id, option: ent.options[Number(b.dataset.i)] });
+      }
     } else if (a === 'macro') {
       const x = d.macros[Number(b.dataset.i)]; if (x) { call('button', 'press', { entity_id: x.id }); this._toast('Macro: ' + x.name); }
     }

@@ -170,3 +170,6 @@ externals:
   EXT 3: 10
 ```
 الضغط على EXT على صف **PREVIEW** يفتح قائمة بكل مصادر الروتر. اختيار مصدر يوجّهه على مخرج الروتر ويضع EXT على الـ Preview، ثم CUT/AUTO للـ Program. إذا كان EXT على الهواء يطلب تأكيداً. زر KEEP CURRENT يضعه على الـ Preview بدون تغيير الروتر. الاسم الصغير تحت زر EXT هو المصدر الحالي من الروتر.
+
+### لوحة الـ Keyers فوق كل M/E (ATEM)
+فوق كل M/E صف أزرار صغيرة: `KEY 1..4` (الـ upstream keyers الخاصة بهذا الـ M/E) و`DSK 1` `DSK 2`. الضغط على زر يعرض تحته باصّي **FILL** و**KEY** لهذا الـ keyer، ومعهما **ON AIR** (و**AUTO** للـ DSK). الزر الأحمر = الـ keyer على الهواء. تغيير مصدر keyer على الهواء يحتاج `hot_punch: true`. الجسر `build 9` يقرأ الـ upstream keyers (4 لكل M/E، أو `ATEM_KEYERS=N` لتغيير العدد).
