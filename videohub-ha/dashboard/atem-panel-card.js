@@ -3,6 +3,8 @@
  *   type: custom:atem-panel-card
  *   title: ATEM 2 M/E
  *   hot_punch: false      # (default off) true = clicking a PROGRAM button cuts straight to it
+ *   dsk_layout: per_me    # per_me = each DSK above the M/E with the same number (default); top = all DSKs on top
+ *   reverse_me: true      # M/E 2 above M/E 1 like the hardware panel (default); false = M/E 1 first
  *   zoom: 1.2
  *
  * DSK blocks have FILL and KEY source buses; while a DSK is ON AIR changing its source needs hot_punch: true.
@@ -11,7 +13,7 @@
  *   "DSK1 On Air" (switch), "DSK1 AUTO" (button), "Macro 3 Name" (button).
  * Pure ASCII source.
  */
-const ATEM_VERSION = '1.2.0';
+const ATEM_VERSION = '1.3.0';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 class AtemPanelCard extends HTMLElement {
@@ -79,7 +81,7 @@ class AtemPanelCard extends HTMLElement {
     this._d = d;
     const btn = (o, cls, act, i, k) => `<button class="src ${cls}" data-a="${act}" data-i="${i}" data-me="${k}" title="${esc(o)}">${esc(o)}</button>`;
     const row = (k, cur, act, cls) => d.mes[k].program.options.map((o, i) => btn(o, o === cur ? cls : '', act, i, k)).join('');
-    const blocks = meKeys.map((k) => {
+    const meArr = meKeys.map((k) => {
       const m = d.mes[k];
       return `<div class="meb"><div class="mel">M/E ${k}</div><div class="buses">` +
         `<div class="bus"><div class="lbl">PROGRAM</div><div class="grid">${row(k, m.program.state, 'prog', 'prog')}</div></div>` +
@@ -87,10 +89,11 @@ class AtemPanelCard extends HTMLElement {
         `<div class="trans"><div class="lbl">TRANSITION</div>` +
         `<button class="ctl cut" data-a="cut" data-me="${k}">CUT</button>` +
         `<button class="ctl auto" data-a="auto" data-me="${k}">AUTO</button></div></div>`;
-    }).join('');
+    });
     const dskRow = (k, kind, cur) => d.dsks[k][kind].options.map((o, i) =>
       `<button class="src ${o === cur ? 'prev' : ''}" data-a="dsk${kind}" data-i="${i}" data-k="${k}" title="${esc(o)}">${esc(o)}</button>`).join('');
-    const dsks = Object.keys(d.dsks).sort((a, b) => a - b).map((k) => {
+    const dskKeys = Object.keys(d.dsks).sort((a, b) => a - b);
+    const dskArr = dskKeys.map((k) => {
       const x = d.dsks[k], on = x.onair && x.onair.on;
       const buses = (x.fill || x.key) ? '<div class="buses">' +
         (x.fill ? `<div class="bus"><div class="lbl">FILL</div><div class="grid">${dskRow(k, 'fill', x.fill.state)}</div></div>` : '') +
@@ -98,7 +101,22 @@ class AtemPanelCard extends HTMLElement {
       return `<div class="meb dskb"><div class="mel">DSK ${k}</div>${buses}<div class="trans"><div class="lbl">KEYER</div>` +
         `<button class="ctl ${on ? 'onair' : ''}" data-a="dskair" data-k="${k}">${on ? 'ON AIR' : 'OFF AIR'}</button>` +
         `<button class="ctl auto" data-a="dskauto" data-k="${k}">AUTO</button></div></div>`;
-    }).join('');
+    });
+    // Layout: like the hardware panel - highest M/E on top; each DSK sits above the M/E with the same number
+    // (dsk_layout: per_me, default) or all DSKs above everything (dsk_layout: top). reverse_me: false = M/E 1 first.
+    const rev = this._config.reverse_me !== false;
+    const meOrder = rev ? [...meKeys].reverse() : [...meKeys];
+    const meHtml = (k) => meArr[meKeys.indexOf(k)];
+    const dskHtml = (k) => dskArr[dskKeys.indexOf(k)] || '';
+    let stack;
+    if (this._config.dsk_layout === 'top') {
+      stack = (rev ? [...dskKeys].reverse() : dskKeys).map(dskHtml).join('') + meOrder.map(meHtml).join('');
+    } else {
+      const used = new Set(), parts = [];
+      meOrder.forEach((k) => { if (dskKeys.includes(k)) { parts.push(dskHtml(k)); used.add(k); } parts.push(meHtml(k)); });
+      stack = dskKeys.filter((k) => !used.has(k)).map(dskHtml).join('') + parts.join('');
+    }
+
     const macros = d.macros.length ? '<div class="mac"><div class="lbl">MACROS</div><div class="mrow">' + d.macros.map((x, i) =>
       `<button class="ctl" data-a="macro" data-i="${i}" title="${esc(x.name)}">${x.n}. ${esc(x.name)}</button>`).join('') + '</div></div>' : '';
     const z = Number(this._config.zoom) || 1;
@@ -140,7 +158,7 @@ class AtemPanelCard extends HTMLElement {
     </style>
     <ha-card>
       <div class="top"><span class="title">${esc(this._config.title)}</span><span class="toast" id="toast"></span></div>
-      <div class="main"><div class="mes">${blocks}${dsks}</div>      </div>${macros}
+      <div class="main"><div class="mes">${stack}</div>      </div>${macros}
     </ha-card>`;
     this.shadowRoot.querySelector('ha-card').addEventListener('click', (e) => this._click(e));
   }

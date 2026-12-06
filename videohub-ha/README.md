@@ -154,3 +154,7 @@ hot_punch: true     # الضغط على مصدر في PROGRAM يقطع مباش�
 غير مضاف بعد: الـ T-bar/نوع الانتقال، الصوت، Super Source.
 
 في اللوحة: كل DSK له باصّا FILL وKEY. تغيير مصدر DSK وهو **ON AIR** ممنوع إلا مع `hot_punch: true` (حماية من تغيير الهواء بالغلط).
+
+### ترتيب اللوحات
+- لوحة ATEM: افتراضياً M/E 2 فوق M/E 1، وكل DSK فوق الـ M/E الذي يحمل نفس رقمه. `dsk_layout: top` يضع كل الـ DSK في الأعلى، و`reverse_me: false` يعيد M/E 1 للأعلى.
+- لوحة الروتر: صف **SOURCES** فوق صف **DESTINATIONS** افتراضياً. `sources_first: false` يعيد الترتيب القديم.
