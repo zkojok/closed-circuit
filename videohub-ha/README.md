@@ -143,7 +143,7 @@ action:
 لم يُختبر على جهاز ATEM حقيقي (الاختبار على جهاز وهمي). ميكسر الصوت وSuper Source غير مضافين بعد.
 
 ### لوحة ATEM (مثل ATEM Software Control)
-ملف `dashboard/atem-panel-card.js`: صفوف **PROGRAM** (أحمر) و**PREVIEW** (أخضر)، **CUT/AUTO**، **DSK On Air/AUTO**، **Macros**، وتبويب لكل M/E. ركّبه مثل بطاقة الروتر (File editor ← `www/atem-panel-card.js` + Resource `/local/atem-panel-card.js?v=1`):
+ملف `dashboard/atem-panel-card.js`: صفوف **PROGRAM** (أحمر) و**PREVIEW** (أخضر)، **CUT/AUTO**، **DSK On Air/AUTO**، **Macros**، وكتلة منفصلة لكل M/E (صفّا Program وPreview وCUT/AUTO لكل واحد). ركّبه مثل بطاقة الروتر (File editor ← `www/atem-panel-card.js` + Resource `/local/atem-panel-card.js?v=1`):
 ```yaml
 type: custom:atem-panel-card
 title: ATEM 2 M/E

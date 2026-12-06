@@ -2,7 +2,6 @@
  *
  *   type: custom:atem-panel-card
  *   title: ATEM 2 M/E
- *   me: 1                 # start on this M/E (tabs shown when there are several)
  *   hot_punch: true       # clicking a PROGRAM button cuts straight to it
  *   zoom: 1.2
  *
@@ -11,7 +10,7 @@
  *   "DSK1 On Air" (switch), "DSK1 AUTO" (button), "Macro 3 Name" (button).
  * Pure ASCII source.
  */
-const ATEM_VERSION = '1.0.0';
+const ATEM_VERSION = '1.1.0';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 class AtemPanelCard extends HTMLElement {
@@ -68,24 +67,29 @@ class AtemPanelCard extends HTMLElement {
     }
     if (!this._me || !d.mes[this._me]) this._me = Number(meKeys[0]);
     const me = d.mes[this._me];
-    const sig = JSON.stringify([this._me, meKeys, me.program.state, me.preview && me.preview.state,
-      me.program.options, Object.keys(d.dsks).map((k) => d.dsks[k].onair && d.dsks[k].onair.on),
+    const sig = JSON.stringify([meKeys, meKeys.map((k) => [d.mes[k].program.state, d.mes[k].preview && d.mes[k].preview.state,
+      d.mes[k].program.options]), Object.keys(d.dsks).map((k) => d.dsks[k].onair && d.dsks[k].onair.on),
       d.macros.map((x) => x.name), this._config.zoom]);
     if (sig === this._sig) return;
     this._sig = sig;
     this._d = d;
-    const opts = me.program.options;
-    const prog = me.program.state, prev = me.preview ? me.preview.state : null;
-    const btn = (o, cls, act, i) => `<button class="src ${cls}" data-a="${act}" data-i="${i}" title="${esc(o)}">${esc(o)}</button>`;
-    const row = (cur, act, cls) => opts.map((o, i) => btn(o, o === cur ? cls : '', act, i)).join('');
+    const btn = (o, cls, act, i, k) => `<button class="src ${cls}" data-a="${act}" data-i="${i}" data-me="${k}" title="${esc(o)}">${esc(o)}</button>`;
+    const row = (k, cur, act, cls) => d.mes[k].program.options.map((o, i) => btn(o, o === cur ? cls : '', act, i, k)).join('');
+    const blocks = meKeys.map((k) => {
+      const m = d.mes[k];
+      return `<div class="meb"><div class="mel">M/E ${k}</div><div class="buses">` +
+        `<div class="bus"><div class="lbl">PROGRAM</div><div class="grid">${row(k, m.program.state, 'prog', 'prog')}</div></div>` +
+        `<div class="bus"><div class="lbl">PREVIEW</div><div class="grid">${row(k, m.preview ? m.preview.state : null, 'prev', 'prev')}</div></div></div>` +
+        `<div class="trans"><div class="lbl">TRANSITION</div>` +
+        `<button class="ctl cut" data-a="cut" data-me="${k}">CUT</button>` +
+        `<button class="ctl auto" data-a="auto" data-me="${k}">AUTO</button></div></div>`;
+    }).join('');
     const dsks = Object.keys(d.dsks).sort((a, b) => a - b).map((k) => {
       const x = d.dsks[k];
       return `<div class="dsk"><div class="lbl">DSK ${k}</div>` +
         `<button class="ctl ${x.onair && x.onair.on ? 'onair' : ''}" data-a="dskair" data-k="${k}">ON AIR</button>` +
         `<button class="ctl" data-a="dskauto" data-k="${k}">AUTO</button></div>`;
     }).join('');
-    const tabs = meKeys.length > 1 ? '<div class="tabs">' + meKeys.map((k) =>
-      `<button class="tab ${Number(k) === this._me ? 'sel' : ''}" data-a="me" data-k="${k}">M/E ${k}</button>`).join('') + '</div>' : '';
     const macros = d.macros.length ? '<div class="mac"><div class="lbl">MACROS</div><div class="mrow">' + d.macros.map((x, i) =>
       `<button class="ctl" data-a="macro" data-i="${i}" title="${esc(x.name)}">${x.n}. ${esc(x.name)}</button>`).join('') + '</div></div>' : '';
     const z = Number(this._config.zoom) || 1;
@@ -98,7 +102,10 @@ class AtemPanelCard extends HTMLElement {
       .tab{background:#2a2c30;border:1px solid #3a3d43;color:#aeb3bb;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:inherit}
       .tab.sel{background:#3a6df0;border-color:#3a6df0;color:#fff}
       .main{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
-      .buses{flex:1 1 520px;min-width:300px}
+      .mes{flex:1 1 560px;min-width:300px;display:flex;flex-direction:column;gap:14px}
+      .meb{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;border:1px solid #33363b;border-radius:6px;padding:10px;position:relative}
+      .mel{position:absolute;top:-9px;left:10px;background:#1b1c1e;padding:0 6px;font-size:.8em;letter-spacing:.12em;color:#3a6df0;font-weight:600}
+      .buses{flex:1 1 480px;min-width:260px}
       .bus{margin-bottom:12px}
       .lbl{font-size:.8em;letter-spacing:.12em;color:#8b919a;margin-bottom:4px}
       .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(78px*var(--z)),1fr));gap:5px}
@@ -122,17 +129,8 @@ class AtemPanelCard extends HTMLElement {
       .toast{color:#e0a030;min-height:1.2em;font-size:.85em}
     </style>
     <ha-card>
-      <div class="top"><span class="title">${esc(this._config.title)}</span><span class="toast" id="toast"></span>${tabs}</div>
-      <div class="main">
-        <div class="buses">
-          <div class="bus"><div class="lbl">PROGRAM</div><div class="grid">${row(prog, 'prog', 'prog')}</div></div>
-          <div class="bus"><div class="lbl">PREVIEW</div><div class="grid">${row(prev, 'prev', 'prev')}</div></div>
-        </div>
-        <div class="trans"><div class="lbl">TRANSITION</div>
-          <button class="ctl cut" data-a="cut">CUT</button>
-          <button class="ctl auto" data-a="auto">AUTO</button></div>
-        <div class="dsks">${dsks}</div>
-      </div>${macros}
+      <div class="top"><span class="title">${esc(this._config.title)}</span><span class="toast" id="toast"></span></div>
+      <div class="main"><div class="mes">${blocks}</div><div class="dsks">${dsks}</div>      </div>${macros}
     </ha-card>`;
     this.shadowRoot.querySelector('ha-card').addEventListener('click', (e) => this._click(e));
   }
@@ -145,9 +143,8 @@ class AtemPanelCard extends HTMLElement {
   _click(e) {
     const b = e.target.closest('button[data-a]');
     if (!b || !this._d) return;
-    const a = b.dataset.a, d = this._d, me = d.mes[this._me], h = this._hass;
+    const a = b.dataset.a, d = this._d, me = d.mes[b.dataset.me || this._me], h = this._hass;
     const call = (dom, svc, data) => h.callService(dom, svc, data);
-    if (a === 'me') { this._me = Number(b.dataset.k); this._sig = ''; this._render(); return; }
     if (a === 'prev' || a === 'prog') {
       const opt = me.program.options[Number(b.dataset.i)];
       if (a === 'prog' && !this._config.hot_punch) { this._toast('Hot punch is off: set PREVIEW then CUT/AUTO'); return; }
