@@ -18,7 +18,7 @@
  *   preview_width: 200                 # thumbnail width in px (default 200)
  *   preview_view: live                 # live | auto
  */
-const VH_VERSION = '1.10.0';
+const VH_VERSION = '1.11.0';
 
 const VH_LOCK =
   '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M12 1a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5zm-3 8V6a3 3 0 1 1 6 0v3z"/></svg>';
@@ -530,14 +530,19 @@ class VideohubPanelCard extends VideohubXYCard {
   .lcd .lc:nth-child(2) { border-color:#3b82f6; box-shadow:0 0 14px #3b82f655, inset 0 2px 0 rgba(255,255,255,.22), inset 0 -4px 0 rgba(0,0,0,.45), inset 0 0 22px #000c; }
   .lcd .lc:nth-child(2) small { color:#60a5fa; font-weight:700; letter-spacing:2px; }
   .lcd .lc:nth-child(2) b { color:#cfe4ff; }
-  /* bigger, clearer numbers */
-  .key small { font:800 calc(15px * var(--z)) ui-monospace,Consolas,monospace !important; color:#fff !important; letter-spacing:.5px; text-shadow:0 1px 2px #000; }
-  .key.d small span:first-child { background:#f59e0b; color:#1a1100 !important; text-shadow:none; padding:0 6px; border-radius:5px; }
-  .key.s small span:first-child { background:#3b82f6; color:#fff !important; padding:0 6px; border-radius:5px; }
-  .key em { font:700 calc(11px * var(--z)) ui-monospace,Consolas,monospace !important; color:#e5e7eb !important; margin-top:4px;
-    background:rgba(0,0,0,.35); border-radius:4px; padding:1px 5px; white-space:normal !important; line-height:1.2; word-break:break-word;
-    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
-  .key.d.has em { color:#fde68a !important; }
+  /* calmer numbers: plain, slightly larger, no badges */
+  .key small { font:700 calc(11px * var(--z)) ui-monospace,Consolas,monospace !important; color:#b6bcc6 !important; letter-spacing:.5px; text-shadow:none; }
+  .key.d small span:first-child { color:#fbbf24 !important; }
+  .key.s small span:first-child { color:#7db3ff !important; }
+  .key .nm { font-size:calc(13px * var(--z)) !important; }
+  .key em { font:600 calc(10px * var(--z)) ui-monospace,Consolas,monospace !important; color:#9aa3b0 !important; margin-top:3px; }
+  .key.d.has em { color:#fbbf24 !important; }
+  /* softer frames and key depth */
+  .frm { border-width:1px !important; box-shadow:none !important; }
+  .frm.fd { border-color:#8a6a1f !important; } .frm.fs { border-color:#2f5fae !important; }
+  .key { filter:drop-shadow(0 2px 1px #0008) !important; }
+  .key::before { box-shadow:inset 0 1px 0 rgba(255,255,255,.22), inset 0 -3px 0 rgba(0,0,0,.3) !important;
+    background:linear-gradient(rgba(255,255,255,.08), rgba(255,255,255,0) 50%, rgba(0,0,0,.12)) !important; }
   @keyframes blink { 50% { filter:brightness(1.6); } }
   .legend { display:flex; gap:16px; padding:9px 14px; border-top:1px solid var(--vh-grid);
     font:11px ui-monospace,Consolas,monospace; color:var(--vh-dim); }
