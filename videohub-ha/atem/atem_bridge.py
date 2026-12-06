@@ -110,7 +110,11 @@ class AtemIO:
     def auto(self, me): self._me_cmd("DAut", me)
     def dsk_on_air(self, k): return bool(self.sw.downstreamKeyer[k].onAir)
     def set_dsk_on_air(self, k, v): self.sw.setDownstreamKeyerOnAir(k, bool(v))
-    def dsk_auto(self, k): self.sw.execDownstreamKeyerAutoKeyer(k)
+    def dsk_auto(self, k):
+        sw = self.sw   # same packet as execDownstreamKeyerAutoKeyer, minus the `connected` check
+        sw._prepareCommandPacket("DDsA", 4)
+        sw._outBuf.setU8(0, sw.atem.dsks[k].value)
+        sw._finishCommandPacket()
     def num_keyers(self, me):
         """Upstream keyers per M/E (max 4): those that already report a fill source."""
         env = os.environ.get("ATEM_KEYERS")
@@ -359,7 +363,7 @@ def main():
     c.will_set(STATUS, "offline", retain=True)
     io = AtemIO(a.atem, a.dsks)
     br = Bridge(io, c, allow_control=a.allow_control, control_mes=cm, allow_dsk=a.allow_dsk)
-    log.info("atem_bridge build 11")
+    log.info("atem_bridge build 12")
     log.info("control %s", "ENABLED" if a.allow_control else "DISABLED (read-only)")
 
     def on_connect(cl, userdata, flags, rc, *_):
