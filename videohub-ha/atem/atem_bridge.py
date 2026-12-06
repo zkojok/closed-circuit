@@ -20,8 +20,22 @@ class AtemIO:
         self.A = PyATEMMax
 
     def connect(self):
-        self.sw.connect(self.host)
-        self.sw.waitForConnection(infinite=True)
+        """Connect and wait; retry the handshake every 15 s and say we are still waiting."""
+        tries = 0
+        while True:
+            tries += 1
+            self.sw.connect(self.host)
+            t0 = time.time()
+            while time.time() - t0 < 15:
+                if self.sw.connected:
+                    time.sleep(2)   # let the initial state dump arrive
+                    return
+                time.sleep(0.2)
+            log.warning("no answer from the ATEM yet (attempt %d) - retrying", tries)
+            try:
+                self.sw.disconnect()
+            except Exception:
+                pass
 
     @property
     def connected(self): return bool(self.sw.connected)
