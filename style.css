@@ -697,3 +697,36 @@ h1,h2,h3,h4,.section-head h2,.cta-band h2{text-shadow:0 1px 1px rgba(0,0,0,.4),0
 .social a[href*="instagram"]{background:radial-gradient(circle at 30% 105%,#fdc468 0,#f5733c 25%,#dc2743 50%,#a2358f 75%,#515bd4 100%);--sd:#6c1f55}
 .social a[href*="tiktok"]{background:linear-gradient(160deg,#2b2b2b,#000);--sd:#000}
 .social a[href*="tiktok"] svg{filter:drop-shadow(-1.2px -1px 0 #25F4EE) drop-shadow(1.2px 1px 0 #FE2C55)}
+
+/* ===== Home: four service cards as full-photo tiles, one accent colour each ===== */
+#services .card-photo{--ac:#B5F23D;position:relative;isolation:isolate;padding:24px;min-height:440px;
+  display:flex;flex-direction:column;justify-content:flex-end;gap:0;border-color:color-mix(in srgb,var(--ac) 45%,#1a2026);
+  background:#0B0E11;background-image:none}
+#services .card-photo:nth-child(1){--ac:#FFB020}
+#services .card-photo:nth-child(2){--ac:#27D3F5}
+#services .card-photo:nth-child(3){--ac:#FF5A6E}
+#services .card-photo:nth-child(4){--ac:#8FD41F}
+#services .card-photo .card-img{position:absolute;inset:0;margin:0;aspect-ratio:auto;z-index:-2}
+#services .card-photo::after{content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(180deg,rgba(11,14,17,.05) 0%,rgba(11,14,17,.55) 45%,rgba(11,14,17,.95) 100%)}
+#services .card-photo .icon{margin:0 0 14px;width:52px;height:52px;color:#fff;border:0;
+  background:linear-gradient(150deg,color-mix(in srgb,var(--ac) 85%,#fff),var(--ac));
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.5),inset 0 -3px 0 rgba(0,0,0,.25),0 4px 0 color-mix(in srgb,var(--ac) 45%,#000),0 10px 16px rgba(0,0,0,.5)}
+#services .card-photo .icon svg{filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}
+#services .card-photo h3{color:#fff;font-size:1.3rem;margin-bottom:8px}
+#services .card-photo p{color:#dfe6e2;font-size:.97rem;margin-bottom:16px}
+#services .card-photo ul{display:none}
+#services .card-photo .more{align-self:flex-start;padding:8px 16px;border-radius:999px;color:#14181C;font-weight:800;text-shadow:none;
+  background:var(--ac);box-shadow:inset 0 2px 0 rgba(255,255,255,.45),0 3px 0 color-mix(in srgb,var(--ac) 45%,#000);transition:transform .15s}
+#services .card-photo:hover .more{transform:translateX(-4px)}
+#services .card-photo:hover{border-color:var(--ac);
+  box-shadow:0 0 0 1px var(--ac),0 22px 40px rgba(0,0,0,.55),0 0 38px color-mix(in srgb,var(--ac) 35%,transparent)}
+html[dir=ltr] #services .card-photo:hover .more{transform:translateX(4px)}
+@supports (animation-timeline:view()){
+  @keyframes cardIn{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
+  #services .card-photo{animation:cardIn both linear;animation-timeline:view();animation-range:entry 0% entry 55%}
+  #services .card-photo:nth-child(2){animation-range:entry 5% entry 60%}
+  #services .card-photo:nth-child(3){animation-range:entry 10% entry 65%}
+  #services .card-photo:nth-child(4){animation-range:entry 15% entry 70%}
+}
+@media (prefers-reduced-motion:reduce){#services .card-photo{animation:none}}
