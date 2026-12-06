@@ -18,7 +18,7 @@
  *   preview_width: 200                 # thumbnail width in px (default 200)
  *   preview_view: live                 # live | auto
  */
-const VH_VERSION = '1.11.0';
+const VH_VERSION = '1.12.0';
 
 const VH_LOCK =
   '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M12 1a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5zm-3 8V6a3 3 0 1 1 6 0v3z"/></svg>';
@@ -211,6 +211,46 @@ class VideohubXYCard extends HTMLElement {
   .x.on::after { background:var(--vh-on); box-shadow:0 0 7px var(--vh-on); }
   .x.pd::after { background:var(--vh-pend); box-shadow:0 0 7px var(--vh-pend); animation:pulse 1s infinite; }
   .x.off { cursor:not-allowed; opacity:.3; }
+  /* 3D crosspoint keys with bright LEDs */
+  .x::before { content:''; position:absolute; inset:2px; border-radius:6px; pointer-events:none;
+    background:linear-gradient(#2c3037,#1b1e23);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.18), inset 0 -3px 0 rgba(0,0,0,.45), 0 1px 2px rgba(0,0,0,.6); }
+  .x:hover::before { background:linear-gradient(#3a4049,#252a31); }
+  .x:active::before { box-shadow:inset 0 2px 5px rgba(0,0,0,.7); }
+  .x::after { inset:calc(var(--cs) * .3) !important; z-index:1; background:radial-gradient(circle at 35% 30%, #4b525c, #23272d) !important;
+    box-shadow:inset 0 1px 1px rgba(255,255,255,.15), inset 0 -1px 2px rgba(0,0,0,.6) !important; }
+  .x:hover::after { background:radial-gradient(circle at 35% 30%, #7b8594, #3a414b) !important; }
+  .x.on::before { background:linear-gradient(#1c6b3a,#0c3a1e); box-shadow:inset 0 1px 0 rgba(255,255,255,.35), inset 0 -3px 0 rgba(0,0,0,.45), 0 0 14px #22c55e99; }
+  .x.on::after { background:radial-gradient(circle at 35% 30%, #eafff1, #4ade80 45%, #16a34a) !important;
+    box-shadow:0 0 6px #86efac, 0 0 14px #22c55e, 0 0 26px #22c55eaa !important; }
+  .x.pd::before { background:linear-gradient(#8a5a0c,#4b2f05); box-shadow:inset 0 1px 0 rgba(255,255,255,.35), inset 0 -3px 0 rgba(0,0,0,.45), 0 0 14px #f59e0bbb; }
+  .x.pd::after { background:radial-gradient(circle at 35% 30%, #fff7e0, #fbbf24 45%, #d97706) !important;
+    box-shadow:0 0 6px #fde68a, 0 0 14px #f59e0b, 0 0 26px #f59e0bcc !important; }
+  .x.off::before { opacity:.5; }
+  .oh, .ih span { font-weight:600; }
+  .oh b { color:#fbbf24; } 
+  .ih span { color:#bcd4ff; }
+  .oh { color:#ffe8b8; }
+  /* 3D toolbar keys + LCD bezels (panel card) */
+  .bar button { position:relative; border-radius:8px; border:1px solid rgba(255,255,255,.18); color:#fff; text-shadow:0 1px 1px #0008;
+    background:linear-gradient(#5b616b,#3a3e45); filter:drop-shadow(0 3px 2px #000a); transition:transform .05s; }
+  .bar button::after::after { content:''; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+    background:linear-gradient(rgba(255,255,255,.2), rgba(255,255,255,0) 48%, rgba(0,0,0,.2));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.4), inset 0 -4px 0 rgba(0,0,0,.4), inset 1px 0 0 rgba(255,255,255,.1), inset -1px 0 0 rgba(0,0,0,.25); }
+  .bar button:hover:hover { filter:drop-shadow(0 3px 2px #000a) brightness(1.2); }
+  .bar button:active:active { transform:translateY(3px); filter:drop-shadow(0 0 1px #000a); }
+  .bar button:active::after:active::after { box-shadow:inset 0 2px 5px rgba(0,0,0,.6); }
+  #zOut, #zIn { background:linear-gradient(#6b7280,#3f444d); }
+  #mTake, #mAuto { background:linear-gradient(#4b5563,#2b303a); }
+  .seg button.sel { background:linear-gradient(#3b82f6,#1d4ed8) !important; border-color:#93c5fd !important; box-shadow:0 0 10px #3b82f688; }
+  #lkEdit { background:linear-gradient(#d97706,#92400e); border-color:#fbbf24; }
+  #lock { background:linear-gradient(#b91c1c,#7f1d1d); border-color:#f87171; }
+  button.lock.unl { background:linear-gradient(#22c55e,#15803d) !important; border-color:#86efac !important; color:#04210f; }
+  #lkEdit.unl { background:linear-gradient(#fde047,#ca8a04) !important; border-color:#fef08a !important; color:#2a1d00; }
+  #clr { background:linear-gradient(#ea580c,#9a3412); border-color:#fdba74; }
+  #take { background:linear-gradient(#22c55e,#15803d); border-color:#86efac; color:#04210f; text-shadow:none; }
+  .bar button { background:linear-gradient(#8b5cf6,#5b21b6); border-color:#c4b5fd; }
+  .bar button[disabled] { filter:grayscale(.8) brightness(.7) drop-shadow(0 2px 1px #000a); cursor:default; transform:none; }
   @keyframes pulse { 50% { transform:scale(.6); } }
   .legend { display:flex; gap:16px; padding:9px 14px; border-top:1px solid var(--vh-grid);
     font:11px ui-monospace,Consolas,monospace; color:var(--vh-dim); }
