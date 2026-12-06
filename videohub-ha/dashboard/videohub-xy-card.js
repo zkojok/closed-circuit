@@ -18,7 +18,7 @@
  *   preview_width: 200                 # thumbnail width in px (default 200)
  *   preview_view: live                 # live | auto
  */
-const VH_VERSION = '1.5.0';
+const VH_VERSION = '1.6.0';
 
 const VH_LOCK =
   '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M12 1a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5zm-3 8V6a3 3 0 1 1 6 0v3z"/></svg>';
@@ -264,16 +264,17 @@ class VideohubXYCard extends HTMLElement {
 
   // Router outputs (by number) that feed an ATEM input currently on air.
   // config: atem_externals: { "EXT 1": 1, "EXT 2": 25 }  (ATEM source label -> router output)
-  _airOuts() {
+  _airOuts(pvw) {
     const ext = this._config.atem_externals, res = new Map();
     if (!ext || !this._hass) return res;
     const lab = new Map(Object.keys(ext).map((k) => [k.toLowerCase(), k]));
-    const on = new Set(), keyers = {};
+    const on = new Set(), keyers = {}, pv = new Set();
     for (const [id, st] of Object.entries(this._hass.states || {})) {
       const name = (st.attributes && st.attributes.friendly_name) || '';
       const dom = id.split('.')[0];
       let m;
       if (dom === 'select' && /(?:^|\s)ME\d+ Program$/.test(name)) on.add(String(st.state).toLowerCase());
+      else if (dom === 'select' && /(?:^|\s)ME\d+ Preview$/.test(name)) pv.add(String(st.state).toLowerCase());
       else if (dom === 'select' && (m = /(?:^|\s)(ME\d+ Key\d+|DSK\d+) (Fill|Key)$/.exec(name))) {
         (keyers[m[1]] = keyers[m[1]] || []).push(String(st.state).toLowerCase());
       } else if (dom === 'switch' && (m = /(?:^|\s)(ME\d+ Key\d+|DSK\d+) On Air$/.exec(name)) && st.state === 'on') {
@@ -281,6 +282,7 @@ class VideohubXYCard extends HTMLElement {
       }
     }
     Object.keys(keyers).forEach((k) => { if (keyers[k].on) keyers[k].forEach((x) => on.add(x)); });
+    if (pvw) { pv.forEach((x) => { if (lab.has(x) && !on.has(x)) res.set(+ext[lab.get(x)], lab.get(x)); }); return res; }
     on.forEach((x) => { if (lab.has(x)) res.set(+ext[lab.get(x)], lab.get(x)); });
     return res;
   }
@@ -480,6 +482,9 @@ class VideohubPanelCard extends VideohubXYCard {
   .key.air, .key.d.air { background:linear-gradient(#b91c1c, #7f1212) !important; border-color:#ef4444 !important; color:#fff; }
   .key.air::after { background:#ef4444 !important; box-shadow:0 0 8px #ef4444; }
   .key.air em, .key.air small { color:#fecaca !important; }
+  .key.pvw, .key.d.pvw { background:linear-gradient(#15803d, #0d4a24) !important; border-color:#22c55e !important; color:#fff; }
+  .key.pvw::after { background:#22c55e !important; box-shadow:0 0 8px #22c55e; }
+  .key.pvw em, .key.pvw small { color:#bbf7d0 !important; }
   .key.off { opacity:.3; cursor:not-allowed; }
   @keyframes blink { 50% { filter:brightness(1.6); } }
   .legend { display:flex; gap:16px; padding:9px 14px; border-top:1px solid var(--vh-grid);
@@ -557,9 +562,12 @@ class VideohubPanelCard extends VideohubXYCard {
   }
 
   _render() {
-    const air = this._airOuts();
-    const airIn = new Map();
-    this._data.outs.forEach((o) => { if (air.has(o.n) && o.cur != null) airIn.set(o.cur, air.get(o.n)); });
+    const air = this._airOuts(), pvw = this._airOuts(true);
+    const airIn = new Map(), pvIn = new Map();
+    this._data.outs.forEach((o) => {
+      if (air.has(o.n) && o.cur != null) airIn.set(o.cur, air.get(o.n));
+      if (pvw.has(o.n) && o.cur != null && !airIn.has(o.cur)) pvIn.set(o.cur, pvw.get(o.n));
+    });
     const { outs, ins } = this._visible(this._data);
     const all = this._data.outs;
     const off = all.filter((o) => !o.avail).length;
@@ -599,13 +607,13 @@ class VideohubPanelCard extends VideohubXYCard {
     el.dk.innerHTML = outs.map((o) => {
       const p = this._pending.get(o.n);
       const em = p != null ? `\u2192 ${esc(inName(p))}` : (o.cur != null ? `\u2190 ${esc(inName(o.cur))}` : '');
-      return `<div class="key d${o.n === sel.n ? ' sel' : ''}${p != null ? ' pd has' : ''}${air.has(o.n) ? ' air' : ''}${o.avail ? '' : ' off'}" data-d="${o.n}" title="OUT ${pad(o.n)} ${esc(o.name)}">` +
+      return `<div class="key d${o.n === sel.n ? ' sel' : ''}${p != null ? ' pd has' : ''}${air.has(o.n) ? ' air' : (pvw.has(o.n) ? ' pvw' : '')}${o.avail ? '' : ' off'}" data-d="${o.n}" title="OUT ${pad(o.n)} ${esc(o.name)}">` +
         `<small><span>${pad(o.n)}</span>${this._isProtected(o) ? `<span class="lk">${VH_LOCK}</span>` : ''}</small>` +
-        `<span class="nm">${esc(o.name)}</span><em>${air.has(o.n) ? 'ON AIR \xb7 ' : ''}${em}</em></div>`;
+        `<span class="nm">${esc(o.name)}</span><em>${air.has(o.n) ? 'ON AIR \xb7 ' : (pvw.has(o.n) ? 'PREVIEW \xb7 ' : '')}${em}</em></div>`;
     }).join('');
     el.sk.innerHTML = ins.map((i) =>
-      `<div class="key s${sel.cur === i.n ? ' cur' : ''}${airIn.has(i.n) ? ' air' : ''}${pend === i.n ? ' pd' : ''}${sel.avail ? '' : ' off'}" data-s="${i.n}" title="IN ${pad(i.n)} ${esc(i.name)}">` +
-      `<small><span>${pad(i.n)}</span></small><span class="nm">${esc(i.name)}</span>${airIn.has(i.n) ? `<em>ON AIR \xb7 ${esc(airIn.get(i.n))}</em>` : ''}</div>`
+      `<div class="key s${sel.cur === i.n ? ' cur' : ''}${airIn.has(i.n) ? ' air' : (pvIn.has(i.n) ? ' pvw' : '')}${pend === i.n ? ' pd' : ''}${sel.avail ? '' : ' off'}" data-s="${i.n}" title="IN ${pad(i.n)} ${esc(i.name)}">` +
+      `<small><span>${pad(i.n)}</span></small><span class="nm">${esc(i.name)}</span>${airIn.has(i.n) ? `<em>ON AIR \xb7 ${esc(airIn.get(i.n))}</em>` : (pvIn.has(i.n) ? `<em>PREVIEW \xb7 ${esc(pvIn.get(i.n))}</em>` : '')}</div>`
     ).join('');
   }
 }
