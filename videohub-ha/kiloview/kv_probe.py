@@ -38,48 +38,42 @@ def main():
         print(__doc__); sys.exit(1)
     ip = sys.argv[1]
     user, pw = os.environ.get("KV_USER", "admin"), os.environ.get("KV_PASS", "admin")
-    out = [f"Kiloview probe {ip}"]
-    base = None
-    r = {}
-    variants = [("POST", "/users/login"), ("GET", "/users/login"), ("POST", "/user/login"), ("GET", "/user/login"),
-                ("POST", "/login"), ("GET", "/login"), ("POST", "/v1/users/login"), ("POST", "/system/login")]
-    from urllib.parse import urlencode
-    for scheme in ("http", "https"):
-        b = f"{scheme}://{ip}"
-        for m, p in variants:
+    base = f"http://{ip}"
+    out = [f"Kiloview legacy-API probe {ip}  (read-only GETs)"]
+
+    def get(path, token=None):
+        try:
+            res = call(base, path, "GET", None, token, user)
+            out.append(f"\n=== GET /api{path} ===\n" + mask(res)[:6000])
+            return res
+        except Exception as e:
+            out.append(f"\n=== GET /api{path} === ERROR {e}")
+            return None
+
+    # 1) the paths the web page itself uses (no login header needed if the page works without it)
+    for p in ["/source/get.json", "/output/get.json", "/output/get.json?output=0", "/output/get.json?output=1",
+              "/info/get.json", "/sys/device/get.json", "/network/get.json", "/output/list.json", "/source/groups/list.json"]:
+        get(p)
+    # 2) login variants (only if the plain reads were refused)
+    tok = None
+    if all("ERROR" in x.split("\n")[1] or "401" in x or "403" in x for x in out[1:3]):
+        from urllib.parse import urlencode
+        for m, p in [("POST", "/user/login.json"), ("POST", "/users/login.json"), ("GET", "/user/login.json"), ("GET", "/users/login.json")]:
             try:
-                if m == "POST":
-                    r = call(b, p, "POST", {"username": user, "password": pw})
-                else:
-                    r = call(b, p + "?" + urlencode({"username": user, "password": pw}), "GET")
-                out.append(f"{scheme} {m} /api{p}: {str(r.get('result'))}")
-                if str(r.get("result")).lower() == "ok" or (isinstance(r.get("data"), dict) and r["data"].get("token")):
-                    base = b
+                q = p + "?" + urlencode({"username": user, "password": pw}) if m == "GET" else p
+                r = call(base, q, m, {"username": user, "password": pw} if m == "POST" else None)
+                out.append(f"login {m} /api{p}: {r.get('result')}")
+                tok = (r.get("data") or r).get("token")
+                if tok:
                     break
             except Exception as e:
-                out.append(f"{scheme} {m} /api{p}: {e}")
-        if base:
-            break
-    if not base:
-        open(f"kv_probe_{ip}.txt", "w").write("\n".join(out)); print("\n".join(out)); sys.exit(2)
-    tok = (r.get("data") or r).get("token") if isinstance(r, dict) else None
-    out.append("token received: " + ("yes" if tok else "NO"))
-    calls = [("GET", "/info/get", None), ("GET", "/sys/device/get", None), ("GET", "/output/list", None),
-             ("GET", "/output/get?output_id=1", None), ("POST", "/source/groups/list", {}),
-             ("GET", "/network/get", None)]
-    for m, p, b in calls:
-        try:
-            res = call(base, p, m, b, tok, user)
-            out.append(f"\n=== {m} {p} ===\n" + mask(res))
-        except Exception as e:
-            out.append(f"\n=== {m} {p} === ERROR {e}")
-    try:
-        call(base, "/users/logout", "POST", {"token": tok}, tok, user)
-    except Exception:
-        pass
+                out.append(f"login {m} /api{p}: {e}")
+        if tok:
+            for p in ["/source/get.json", "/output/get.json?output=0", "/info/get.json"]:
+                get(p, tok)
     text = "\n".join(out)
     open(f"kv_probe_{ip}.txt", "w", encoding="utf-8").write(text)
-    print(text[:1500]); print(f"\nSaved kv_probe_{ip}.txt")
+    print(text[:1200]); print(f"\nSaved kv_probe_{ip}.txt")
 
 
 if __name__ == "__main__":
