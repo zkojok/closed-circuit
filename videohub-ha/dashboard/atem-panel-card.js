@@ -19,7 +19,7 @@
  *   "DSK1 On Air" (switch), "DSK1 AUTO" (button), "Macro 3 Name" (button).
  * Pure ASCII source.
  */
-const ATEM_VERSION = '1.5.0';
+const ATEM_VERSION = '1.5.1';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 class AtemPanelCard extends HTMLElement {
@@ -103,7 +103,7 @@ class AtemPanelCard extends HTMLElement {
     const sig = JSON.stringify([meKeys, meKeys.map((k) => [d.mes[k].program.state, d.mes[k].preview && d.mes[k].preview.state,
       d.mes[k].program.options]), Object.keys(d.dsks).map((k) => [d.dsks[k].onair && d.dsks[k].onair.on,
         d.dsks[k].fill && d.dsks[k].fill.state, d.dsks[k].key && d.dsks[k].key.state]),
-      d.macros.map((x) => x.name), this._config.zoom, this._picker && [this._picker.opt, this._picker.me],
+      d.macros.map((x) => x.name), this._config.zoom, Object.keys(d.vh).length, this._picker && [this._picker.opt, this._picker.me],
       Object.keys(this._config.externals || {}).map((k) => this._extSrc(d, k)), this._ksel,
       Object.keys(d.keys).map((m) => Object.keys(d.keys[m]).map((k) => { const x = d.keys[m][k];
         return [x.onair && x.onair.on, x.fill && x.fill.state, x.key && x.key.state]; }))]);
@@ -215,7 +215,7 @@ class AtemPanelCard extends HTMLElement {
       .pf{display:flex;gap:8px;justify-content:flex-end}
     </style>
     <ha-card>
-      <div class="top"><span class="title">${esc(this._config.title)}</span><span class="toast" id="toast"></span></div>
+      <div class="top"><span class="title">${esc(this._config.title)}</span>${Object.keys(this._config.externals || {}).length ? `<span class="lbl" title="externals configured: ${Object.keys(d.vh).length} router outputs seen">ROUTER LINK: ${Object.keys(d.vh).length ? 'OK' : 'NOT FOUND'}</span>` : ''}<span class="toast" id="toast"></span></div>
       <div class="main"><div class="mes">${stack}</div>      </div>${macros}${picker}
     </ha-card>`;
     this.shadowRoot.querySelector('ha-card').addEventListener('click', (e) => this._click(e));
@@ -264,6 +264,14 @@ class AtemPanelCard extends HTMLElement {
     if (a === 'pstop') return;
     if (a === 'pcancel') { this._picker = null; this._sig = ''; this._render(); return; }
     if (a === 'pkeep' || a === 'ppick') { this._finishPick(a === 'ppick' ? Number(b.dataset.i) : null); return; }
+    if (a === 'prev') {
+      const o2 = me.program.options[Number(b.dataset.i)], n2 = this._ext(o2);
+      if (n2 != null && !d.vh[n2]) {
+        this._toast(o2 + ': router output ' + n2 + ' not found (' + Object.keys(d.vh).length + ' Videohub outputs seen). Is the Videohub bridge online?');
+      } else if (n2 == null && Object.keys(this._config.externals || {}).length === 0 && /^ext/i.test(o2)) {
+        this._toast('No "externals" in the card config - EXT sources are not linked to router outputs');
+      }
+    }
     if (a === 'prev' && this._ext(me.program.options[Number(b.dataset.i)]) != null &&
         d.vh[this._ext(me.program.options[Number(b.dataset.i)])]) {
       this._picker = { opt: me.program.options[Number(b.dataset.i)], me: b.dataset.me };
