@@ -12,10 +12,11 @@ STATUS = "atem/status"
 
 class AtemIO:
     """Thin adapter over PyATEMMax so the bridge logic can be tested with a fake."""
-    def __init__(self, host):
+    def __init__(self, host, dsks=None):
         import PyATEMMax
         self.sw = PyATEMMax.ATEMMax()
         self.host = host
+        self.dsks = dsks   # override: the library can misreport the DSK count
         self.A = PyATEMMax
 
     def connect(self):
@@ -27,7 +28,11 @@ class AtemIO:
     @property
     def model(self): return str(self.sw.atemModel or "ATEM")
     def num_mes(self): return int(self.sw.topology.mEs or 1)
-    def num_dsks(self): return int(self.sw.topology.downstreamKeyers or 0)
+    def num_dsks(self):
+        if self.dsks is not None:
+            return self.dsks
+        n = int(self.sw.topology.downstreamKeyers or 0)
+        return n if n <= 4 else 2   # no ATEM has more than 4; the library once reported 12
 
     def sources(self):
         out = []
@@ -180,6 +185,8 @@ def main():
     ap.add_argument("--mqtt-port", type=int, default=int(os.environ.get("MQTT_PORT", "1883")))
     ap.add_argument("--mqtt-user", default=os.environ.get("MQTT_USER"))
     ap.add_argument("--mqtt-password", default=os.environ.get("MQTT_PASSWORD"))
+    ap.add_argument("--dsks", type=int, default=(int(os.environ["ATEM_DSKS"]) if os.environ.get("ATEM_DSKS") else None),
+                    help="number of downstream keyers (default: detect)")
     ap.add_argument("--allow-control", action="store_true",
                     default=os.environ.get("ATEM_ALLOW_CONTROL", "") in ("1", "true", "yes"),
                     help="send commands to the ATEM (default: read-only)")
@@ -195,7 +202,7 @@ def main():
     if a.mqtt_user:
         c.username_pw_set(a.mqtt_user, a.mqtt_password)
     c.will_set(STATUS, "offline", retain=True)
-    io = AtemIO(a.atem)
+    io = AtemIO(a.atem, a.dsks)
     br = Bridge(io, c, allow_control=a.allow_control)
     log.info("control %s", "ENABLED" if a.allow_control else "DISABLED (read-only)")
 
