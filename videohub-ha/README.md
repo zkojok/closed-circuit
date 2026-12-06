@@ -140,6 +140,8 @@ action:
 3. تشغيل يدوي: `windows\run_atem.bat`. تلقائي عند الدخول: `powershell -ExecutionPolicy Bypass -File install_atem_task.ps1`
 4. السجل: `windows\atem-bridge.log`. اختبار بدون جهاز: `python atem\test_atem.py`
 
+**الجسر يبدأ للقراءة فقط** (ما يرسل أي أمر للـ ATEM). لتفعيل التحكم ضع `set ATEM_ALLOW_CONTROL=1` في `config.bat` وأعد تشغيله. وفي البطاقة `hot_punch` مطفأ افتراضياً.
+
 لم يُختبر على جهاز ATEM حقيقي (الاختبار على جهاز وهمي). ميكسر الصوت وSuper Source غير مضافين بعد.
 
 ### لوحة ATEM (مثل ATEM Software Control)

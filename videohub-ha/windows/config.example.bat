@@ -8,3 +8,5 @@ rem Outputs to expose in Home Assistant (1-based). Leave empty for all 40.
 set VIDEOHUB_OUTPUTS=
 rem ATEM switcher IP (used by run_atem.bat)
 set ATEM_HOST=192.168.0.X
+rem Leave ATEM control OFF (read-only) while on air. Set to 1 only when you want HA to send commands.
+set ATEM_ALLOW_CONTROL=

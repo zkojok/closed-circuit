@@ -2,7 +2,7 @@
  *
  *   type: custom:atem-panel-card
  *   title: ATEM 2 M/E
- *   hot_punch: true       # clicking a PROGRAM button cuts straight to it
+ *   hot_punch: false      # (default off) true = clicking a PROGRAM button cuts straight to it
  *   zoom: 1.2
  *
  * Reads the entities created by the bridge (matched by friendly name):
@@ -10,7 +10,7 @@
  *   "DSK1 On Air" (switch), "DSK1 AUTO" (button), "Macro 3 Name" (button).
  * Pure ASCII source.
  */
-const ATEM_VERSION = '1.1.0';
+const ATEM_VERSION = '1.1.1';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 class AtemPanelCard extends HTMLElement {
@@ -22,7 +22,7 @@ class AtemPanelCard extends HTMLElement {
   }
 
   setConfig(c) {
-    this._config = Object.assign({ title: 'ATEM', hot_punch: true, zoom: 1.2 }, c || {});
+    this._config = Object.assign({ title: 'ATEM', hot_punch: false, zoom: 1.2 }, c || {});
     this._me = this._config.me ? Number(this._config.me) : null;
     this._sig = '';
     this._render();

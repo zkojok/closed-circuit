@@ -28,8 +28,11 @@ class C:
     def publish(s, t, v, retain=False): s.p[t] = v
 
 io, c = FakeIO(), C()
-b = Bridge(io, c)
+b = Bridge(io, c)            # default: read-only
 b.poll()
+b.handle("atem/me/1/cut/set", b"PRESS"); b.handle("atem/macro/1/run", b"PRESS")
+assert io.calls == [], io.calls   # nothing sent to the switcher
+b.allow_control = True
 assert c.p["atem/me/1/program/state"] == "CAM 1" and c.p["atem/me/1/preview/state"] == "CAM 2"
 assert c.p["atem/me/2/preview/state"] == "CAM 2 (3)"          # duplicate names made unique
 assert c.p["atem/dsk/2/onair/state"] == "ON" and c.p["atem/dsk/1/onair/state"] == "OFF"

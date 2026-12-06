@@ -70,8 +70,9 @@ def slug(s):
 
 
 class Bridge:
-    def __init__(self, io, client, prefix="homeassistant"):
+    def __init__(self, io, client, prefix="homeassistant", allow_control=False):
         self.io, self.c, self.disc = io, client, prefix
+        self.allow_control = allow_control   # False = read-only: commands are ignored
         self.sig = None
         self.last = {}
         self.labels = {}   # source id -> unique label
@@ -145,6 +146,10 @@ class Bridge:
 
     def handle(self, topic, payload):
         io = self.io
+        if not self.allow_control:
+            if topic.endswith(("/set", "/run")):
+                log.warning("READ-ONLY mode: ignored command %s", topic)
+            return
         payload = payload.strip() if isinstance(payload, str) else payload.decode().strip()
         m = re.fullmatch(r"atem/me/(\d+)/(program|preview|cut|auto)/set", topic)
         if m:
@@ -175,6 +180,9 @@ def main():
     ap.add_argument("--mqtt-port", type=int, default=int(os.environ.get("MQTT_PORT", "1883")))
     ap.add_argument("--mqtt-user", default=os.environ.get("MQTT_USER"))
     ap.add_argument("--mqtt-password", default=os.environ.get("MQTT_PASSWORD"))
+    ap.add_argument("--allow-control", action="store_true",
+                    default=os.environ.get("ATEM_ALLOW_CONTROL", "") in ("1", "true", "yes"),
+                    help="send commands to the ATEM (default: read-only)")
     a = ap.parse_args()
     if not a.atem:
         raise SystemExit("Set ATEM_HOST or --atem <ip>")
@@ -188,7 +196,8 @@ def main():
         c.username_pw_set(a.mqtt_user, a.mqtt_password)
     c.will_set(STATUS, "offline", retain=True)
     io = AtemIO(a.atem)
-    br = Bridge(io, c)
+    br = Bridge(io, c, allow_control=a.allow_control)
+    log.info("control %s", "ENABLED" if a.allow_control else "DISABLED (read-only)")
 
     def on_connect(cl, userdata, flags, rc, *_):
         failed = rc.is_failure if hasattr(rc, "is_failure") else rc != 0
