@@ -31,7 +31,8 @@ class AtemIO:
                     time.sleep(2)   # let the initial state dump arrive
                     return
                 time.sleep(0.2)
-            log.warning("no answer from the ATEM yet (attempt %d) - retrying", tries)
+            log.warning("no answer from the ATEM yet (attempt %d): model=%r mEs=%r handshakeStarted=%r - retrying",
+                        tries, self.sw.atemModel, self.sw.topology.mEs, getattr(self.sw, "handshakeStarted", None))
             try:
                 self.sw.disconnect()
             except Exception:
@@ -221,6 +222,7 @@ def main():
     c.will_set(STATUS, "offline", retain=True)
     io = AtemIO(a.atem, a.dsks)
     br = Bridge(io, c, allow_control=a.allow_control)
+    log.info("atem_bridge build 4")
     log.info("control %s", "ENABLED" if a.allow_control else "DISABLED (read-only)")
 
     def on_connect(cl, userdata, flags, rc, *_):
