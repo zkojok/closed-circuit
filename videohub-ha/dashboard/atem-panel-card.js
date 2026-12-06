@@ -19,7 +19,7 @@
  *   "DSK1 On Air" (switch), "DSK1 AUTO" (button), "Macro 3 Name" (button).
  * Pure ASCII source.
  */
-const ATEM_VERSION = '1.9.0';
+const ATEM_VERSION = '1.10.0';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 class AtemPanelCard extends HTMLElement {
@@ -51,6 +51,22 @@ class AtemPanelCard extends HTMLElement {
     if (!v) return '';
     const m = String(v.state).match(/^\d+ - (.*)$/);
     return m ? m[1] : '';
+  }
+
+  // router_macros: [{ name: 'PLAYOUT 1', routes: [{ out: 'LOGO KEY', in: 'PLAY OUT 1 KEY' }, ...] }]
+  // out / in = router label (case-insensitive) or number. One click sends every route to the Videohub.
+  _norm(x) { return String(x).toLowerCase().replace(/[^a-z0-9]/g, ''); }
+  _rmRoute(d, r) {
+    const outs = Object.keys(d.vh).map((n) => ({ n: Number(n), v: d.vh[n] }));
+    let o = typeof r.out === 'number' ? outs.find((x) => x.n === r.out) : outs.find((x) => this._norm(x.v.name) === this._norm(r.out));
+    if (!o && typeof r.out === 'string' && /^\d+$/.test(r.out)) o = outs.find((x) => x.n === Number(r.out));
+    if (!o) return { err: 'output "' + r.out + '" not found' };
+    const opts = o.v.options;
+    let opt = typeof r.in === 'number' ? opts.find((x) => Number(x.split(' - ')[0]) === r.in)
+      : opts.find((x) => this._norm(x.replace(/^\d+ - /, '')) === this._norm(r.in));
+    if (!opt && typeof r.in === 'string' && /^\d+$/.test(r.in)) opt = opts.find((x) => Number(x.split(' - ')[0]) === Number(r.in));
+    if (!opt) return { err: 'source "' + r.in + '" not found' };
+    return { id: o.v.id, opt, on: o.v.state === opt };
   }
 
   _collect() {
@@ -105,6 +121,7 @@ class AtemPanelCard extends HTMLElement {
         d.dsks[k].fill && d.dsks[k].fill.state, d.dsks[k].key && d.dsks[k].key.state]),
       d.macros.map((x) => x.name), this._config.zoom, Object.keys(d.vh).length, this._picker && [this._picker.opt, this._picker.me, this._picker.ent],
       Object.keys(this._config.externals || {}).map((k) => this._extSrc(d, k)), this._ksel,
+      (this._config.router_macros || []).map((m) => (m.routes || []).map((r) => { const x = this._rmRoute(d, r); return x.err || x.on; })),
       Object.keys(d.keys).map((m) => Object.keys(d.keys[m]).map((k) => { const x = d.keys[m][k];
         return [x.onair && x.onair.on, x.fill && x.fill.state, x.key && x.key.state]; }))]);
     if (sig === this._sig) return;
@@ -157,6 +174,12 @@ class AtemPanelCard extends HTMLElement {
     const rev = this._config.reverse_me !== false;
     const meOrder = rev ? [...meKeys].reverse() : [...meKeys];
     const stack = meOrder.map((k) => `<div class="mefrm"><div class="mfl">M/E ${k}</div>${kpanel(k)}${meArr[meKeys.indexOf(k)]}</div>`).join('');
+    const rms = this._config.router_macros || [];
+    const rmHtml = rms.length ? '<div class="mac"><div class="lbl">ROUTER MACROS</div><div class="mrow">' + rms.map((m, i) => {
+      const rr = (m.routes || []).map((r) => this._rmRoute(d, r));
+      const act = rr.length && rr.every((x) => x.on), bad = rr.some((x) => x.err);
+      return `<button class="ctl rm ${act ? 'act' : ''} ${bad ? 'bad' : ''}" data-a="rmac" data-i="${i}" title="${esc(bad ? rr.find((x) => x.err).err : (m.routes || []).map((r) => r.out + ' <- ' + r.in).join(' | '))}">${esc(m.name || ('MACRO ' + (i + 1)))}</button>`;
+    }).join('') + '</div></div>' : '';
     const macros = d.macros.length ? '<div class="mac"><div class="lbl">MACROS</div><div class="mrow">' + d.macros.map((x, i) =>
       `<button class="ctl" data-a="macro" data-i="${i}" title="${esc(x.name)}">${x.n}. ${esc(x.name)}</button>`).join('') + '</div></div>' : '';
     let picker = '';
@@ -209,6 +232,9 @@ class AtemPanelCard extends HTMLElement {
       .ctl.onair{background:#e5312b;border-color:#ff6a65;color:#fff}
       .dsks{display:flex;flex-direction:column;gap:8px;min-width:calc(120px*var(--z))}
       .dsk{display:flex;flex-direction:column;gap:5px}
+      .ctl.rm{background:#4a3a8a;border-color:#8b78e0;min-width:calc(130px*var(--z))}
+      .ctl.rm.act{background:#19b24b;border-color:#5fe48a;color:#fff;box-shadow:0 0 10px #19b24b88}
+      .ctl.rm.bad{background:#5a2a2a;border-color:#a04040;opacity:.8}
       .mac{margin-top:6px;border-top:1px solid #33363b;padding-top:8px}
       .mrow{display:flex;gap:6px;flex-wrap:wrap}
       .toast{color:#e0a030;min-height:1.2em;font-size:.85em}
@@ -231,7 +257,7 @@ class AtemPanelCard extends HTMLElement {
     </style>
     <ha-card>
       <div class="top"><span class="title">${esc(this._config.title)}</span>${Object.keys(this._config.externals || {}).length ? `<span class="lbl" title="externals configured: ${Object.keys(d.vh).length} router outputs seen">ROUTER LINK: ${Object.keys(d.vh).length ? 'OK' : 'NOT FOUND'}</span>` : ''}<span class="toast" id="toast"></span></div>
-      <div class="main"><div class="mes">${stack}</div>      </div>${macros}${picker}
+      <div class="main"><div class="mes">${stack}</div>      </div>${rmHtml}${macros}${picker}
     </ha-card>`;
     this.shadowRoot.querySelector('ha-card').addEventListener('click', (e) => this._click(e));
   }
@@ -337,6 +363,12 @@ class AtemPanelCard extends HTMLElement {
         if (n2 != null) this._toast(opt + ': router output ' + n2 + ' not found (' + Object.keys(d.vh).length + ' Videohub outputs seen). Is the Videohub bridge online?');
         if (ent) call('select', 'select_option', { entity_id: ent.id, option: opt });
       }
+    } else if (a === 'rmac') {
+      const m = (this._config.router_macros || [])[Number(b.dataset.i)]; if (!m) return;
+      const rr = (m.routes || []).map((r) => this._rmRoute(d, r)), bad = rr.find((x) => x.err);
+      if (bad) { this._toast((m.name || 'Router macro') + ': ' + bad.err + ' (' + Object.keys(d.vh).length + ' Videohub outputs seen)'); return; }
+      rr.forEach((x) => { if (!x.on) call('select', 'select_option', { entity_id: x.id, option: x.opt }); });
+      this._toast((m.name || 'Router macro') + ' sent');
     } else if (a === 'macro') {
       const x = d.macros[Number(b.dataset.i)]; if (x) { call('button', 'press', { entity_id: x.id }); this._toast('Macro: ' + x.name); }
     }
