@@ -19,7 +19,7 @@
  *   "DSK1 On Air" (switch), "DSK1 AUTO" (button), "Macro 3 Name" (button).
  * Pure ASCII source.
  */
-const ATEM_VERSION = '1.10.0';
+const ATEM_VERSION = '1.11.0';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 class AtemPanelCard extends HTMLElement {
@@ -153,6 +153,12 @@ class AtemPanelCard extends HTMLElement {
           `${esc(o)}${ext ? `<small>${esc(rs || '...')}</small>` : ''}</button>`;
       }).join('') +
       '</div></div>' : '';
+    const rms = this._config.router_macros || [];
+    const rmBtns = () => !rms.length ? '' : '<span class="tsp"></span>' + rms.map((m, i) => {
+      const rr = (m.routes || []).map((r) => this._rmRoute(d, r));
+      const act = rr.length && rr.every((x) => x.on), bad = rr.some((x) => x.err);
+      return `<button class="tab rm ${act ? 'act' : ''} ${bad ? 'bad' : ''}" data-a="rmac" data-i="${i}" title="${esc(bad ? rr.find((x) => x.err).err : (m.routes || []).map((r) => r.out + ' <- ' + r.in).join(' | '))}">${esc(m.name || ('MACRO ' + (i + 1)))}</button>`;
+    }).join('');
     const kpanel = (mk) => {
       const ups = Object.keys(d.keys[mk] || {}).sort((a, b) => a - b).map((n) => ['k:' + n, 'KEY ' + n, d.keys[mk][n]]);
       const dk = dskKeys.map((n) => ['d:' + n, 'DSK ' + n, d.dsks[n]]);
@@ -161,7 +167,8 @@ class AtemPanelCard extends HTMLElement {
       let sel = this._ksel[mk];
       if (!all.some((x) => x[0] === sel)) sel = all[0][0];
       const cur = all.find((x) => x[0] === sel)[2], isD = sel[0] === 'd';
-      const tabs = all.map((x) => `<button class="tab ${x[0] === sel ? 'sel' : ''} ${x[2].onair && x[2].onair.on ? 'live' : ''}" data-a="ksel" data-me="${mk}" data-v="${x[0]}">${x[1]}</button>`).join('');
+      const tabs0 = all.map((x) => `<button class="tab ${x[0] === sel ? 'sel' : ''} ${x[2].onair && x[2].onair.on ? 'live' : ''}" data-a="ksel" data-me="${mk}" data-v="${x[0]}">${x[1]}</button>`).join('');
+      const tabs = tabs0 + rmBtns();
       const on = cur.onair && cur.onair.on;
       return `<div class="meb kyb"><div class="mel">KEYERS</div>` +
         `<div class="buses"><div class="tabs">${tabs}</div>` +
@@ -174,12 +181,6 @@ class AtemPanelCard extends HTMLElement {
     const rev = this._config.reverse_me !== false;
     const meOrder = rev ? [...meKeys].reverse() : [...meKeys];
     const stack = meOrder.map((k) => `<div class="mefrm"><div class="mfl">M/E ${k}</div>${kpanel(k)}${meArr[meKeys.indexOf(k)]}</div>`).join('');
-    const rms = this._config.router_macros || [];
-    const rmHtml = rms.length ? '<div class="mac"><div class="lbl">ROUTER MACROS</div><div class="mrow">' + rms.map((m, i) => {
-      const rr = (m.routes || []).map((r) => this._rmRoute(d, r));
-      const act = rr.length && rr.every((x) => x.on), bad = rr.some((x) => x.err);
-      return `<button class="ctl rm ${act ? 'act' : ''} ${bad ? 'bad' : ''}" data-a="rmac" data-i="${i}" title="${esc(bad ? rr.find((x) => x.err).err : (m.routes || []).map((r) => r.out + ' <- ' + r.in).join(' | '))}">${esc(m.name || ('MACRO ' + (i + 1)))}</button>`;
-    }).join('') + '</div></div>' : '';
     const macros = d.macros.length ? '<div class="mac"><div class="lbl">MACROS</div><div class="mrow">' + d.macros.map((x, i) =>
       `<button class="ctl" data-a="macro" data-i="${i}" title="${esc(x.name)}">${x.n}. ${esc(x.name)}</button>`).join('') + '</div></div>' : '';
     let picker = '';
@@ -232,9 +233,10 @@ class AtemPanelCard extends HTMLElement {
       .ctl.onair{background:#e5312b;border-color:#ff6a65;color:#fff}
       .dsks{display:flex;flex-direction:column;gap:8px;min-width:calc(120px*var(--z))}
       .dsk{display:flex;flex-direction:column;gap:5px}
-      .ctl.rm{background:#4a3a8a;border-color:#8b78e0;min-width:calc(130px*var(--z))}
-      .ctl.rm.act{background:#19b24b;border-color:#5fe48a;color:#fff;box-shadow:0 0 10px #19b24b88}
-      .ctl.rm.bad{background:#5a2a2a;border-color:#a04040;opacity:.8}
+      .tsp{display:inline-block;width:calc(26px*var(--z))}
+      .tab.rm{background:#4a3a8a !important;border-color:#8b78e0 !important;color:#e4dcff !important;font-weight:600}
+      .tab.rm.act{background:#19b24b !important;border-color:#5fe48a !important;color:#fff !important;box-shadow:0 0 10px #19b24b88}
+      .tab.rm.bad{background:#5a2a2a !important;border-color:#a04040 !important;opacity:.8}
       .mac{margin-top:6px;border-top:1px solid #33363b;padding-top:8px}
       .mrow{display:flex;gap:6px;flex-wrap:wrap}
       .toast{color:#e0a030;min-height:1.2em;font-size:.85em}
@@ -257,7 +259,7 @@ class AtemPanelCard extends HTMLElement {
     </style>
     <ha-card>
       <div class="top"><span class="title">${esc(this._config.title)}</span>${Object.keys(this._config.externals || {}).length ? `<span class="lbl" title="externals configured: ${Object.keys(d.vh).length} router outputs seen">ROUTER LINK: ${Object.keys(d.vh).length ? 'OK' : 'NOT FOUND'}</span>` : ''}<span class="toast" id="toast"></span></div>
-      <div class="main"><div class="mes">${stack}</div>      </div>${rmHtml}${macros}${picker}
+      <div class="main"><div class="mes">${stack}</div>      </div>${macros}${picker}
     </ha-card>`;
     this.shadowRoot.querySelector('ha-card').addEventListener('click', (e) => this._click(e));
   }
