@@ -258,7 +258,7 @@ def main():
     c.will_set(STATUS, "offline", retain=True)
     io = AtemIO(a.atem, a.dsks)
     br = Bridge(io, c, allow_control=a.allow_control)
-    log.info("atem_bridge build 6")
+    log.info("atem_bridge build 7")
     log.info("control %s", "ENABLED" if a.allow_control else "DISABLED (read-only)")
 
     def on_connect(cl, userdata, flags, rc, *_):
@@ -276,15 +276,28 @@ def main():
     c.connect(a.mqtt_host, a.mqtt_port, 60)
     c.loop_start()
     log.info("connecting to ATEM %s ...", a.atem)
-    io.connect()
+    try:
+        io.connect()
+    except KeyboardInterrupt:
+        os._exit(0)
     log.info("ATEM connected: %s", io.model)
     c.publish(STATUS, "online", retain=True)
-    while True:
-        if not io.connected:
-            c.publish(STATUS, "offline", retain=True); log.warning("ATEM disconnected"); br.sig = None
-            io.connect(); c.publish(STATUS, "online", retain=True)
-        br.poll()
-        time.sleep(0.3)
+    try:
+        while True:
+            if not io.connected:
+                c.publish(STATUS, "offline", retain=True); log.warning("ATEM disconnected"); br.sig = None
+                io.connect(); c.publish(STATUS, "online", retain=True)
+            br.poll()
+            time.sleep(0.3)
+    except KeyboardInterrupt:
+        log.info("stopping ...")
+    finally:
+        try:
+            c.publish(STATUS, "offline", retain=True)
+            c.loop_stop()
+        except Exception:
+            pass
+        os._exit(0)   # the ATEM library keeps non-daemon threads alive; exit for real
 
 
 if __name__ == "__main__":
