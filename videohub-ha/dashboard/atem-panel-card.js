@@ -1,0 +1,172 @@
+/* ATEM software-control style panel for the ATEM MQTT bridge (atem/atem_bridge.py).
+ *
+ *   type: custom:atem-panel-card
+ *   title: ATEM 2 M/E
+ *   me: 1                 # start on this M/E (tabs shown when there are several)
+ *   hot_punch: true       # clicking a PROGRAM button cuts straight to it
+ *   zoom: 1.2
+ *
+ * Reads the entities created by the bridge (matched by friendly name):
+ *   "ME1 Program" / "ME1 Preview" (select), "ME1 CUT" / "ME1 AUTO" (button),
+ *   "DSK1 On Air" (switch), "DSK1 AUTO" (button), "Macro 3 Name" (button).
+ * Pure ASCII source.
+ */
+const ATEM_VERSION = '1.0.0';
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+class AtemPanelCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open' });
+    this._sig = '';
+    this._me = null;
+  }
+
+  setConfig(c) {
+    this._config = Object.assign({ title: 'ATEM', hot_punch: true, zoom: 1.2 }, c || {});
+    this._me = this._config.me ? Number(this._config.me) : null;
+    this._sig = '';
+    this._render();
+  }
+  getCardSize() { return 8; }
+
+  set hass(h) { this._hass = h; this._render(); }
+
+  _collect() {
+    const st = (this._hass && this._hass.states) || {};
+    const d = { mes: {}, dsks: {}, macros: [] };
+    for (const id of Object.keys(st)) {
+      const o = st[id];
+      const name = (o.attributes && o.attributes.friendly_name) || '';
+      let m;
+      const dom = id.split('.')[0];
+      if (dom === 'select' && (m = name.match(/(?:^|\s)ME(\d+) (Program|Preview)$/))) {
+        const me = (d.mes[m[1]] = d.mes[m[1]] || {});
+        me[m[2].toLowerCase()] = { id, state: o.state, options: o.attributes.options || [] };
+      } else if (dom === 'button' && (m = name.match(/(?:^|\s)ME(\d+) (CUT|AUTO)$/))) {
+        (d.mes[m[1]] = d.mes[m[1]] || {})[m[2].toLowerCase()] = { id };
+      } else if (dom === 'switch' && (m = name.match(/(?:^|\s)DSK(\d+) On Air$/))) {
+        (d.dsks[m[1]] = d.dsks[m[1]] || {}).onair = { id, on: o.state === 'on' };
+      } else if (dom === 'button' && (m = name.match(/(?:^|\s)DSK(\d+) AUTO$/))) {
+        (d.dsks[m[1]] = d.dsks[m[1]] || {}).auto = { id };
+      } else if (dom === 'button' && (m = name.match(/(?:^|\s)Macro (\d+) (.+)$/))) {
+        d.macros.push({ id, n: Number(m[1]), name: m[2] });
+      }
+    }
+    d.macros.sort((a, b) => a.n - b.n);
+    return d;
+  }
+
+  _render() {
+    if (!this._config || !this._hass) return;
+    const d = this._collect();
+    const meKeys = Object.keys(d.mes).filter((k) => d.mes[k].program).sort((a, b) => a - b);
+    if (!meKeys.length) {
+      this.shadowRoot.innerHTML = '<ha-card><div style="padding:16px">No ATEM entities found. Is the ATEM bridge running?</div></ha-card>';
+      this._sig = ''; this._built = false;
+      return;
+    }
+    if (!this._me || !d.mes[this._me]) this._me = Number(meKeys[0]);
+    const me = d.mes[this._me];
+    const sig = JSON.stringify([this._me, meKeys, me.program.state, me.preview && me.preview.state,
+      me.program.options, Object.keys(d.dsks).map((k) => d.dsks[k].onair && d.dsks[k].onair.on),
+      d.macros.map((x) => x.name), this._config.zoom]);
+    if (sig === this._sig) return;
+    this._sig = sig;
+    this._d = d;
+    const opts = me.program.options;
+    const prog = me.program.state, prev = me.preview ? me.preview.state : null;
+    const btn = (o, cls, act, i) => `<button class="src ${cls}" data-a="${act}" data-i="${i}" title="${esc(o)}">${esc(o)}</button>`;
+    const row = (cur, act, cls) => opts.map((o, i) => btn(o, o === cur ? cls : '', act, i)).join('');
+    const dsks = Object.keys(d.dsks).sort((a, b) => a - b).map((k) => {
+      const x = d.dsks[k];
+      return `<div class="dsk"><div class="lbl">DSK ${k}</div>` +
+        `<button class="ctl ${x.onair && x.onair.on ? 'onair' : ''}" data-a="dskair" data-k="${k}">ON AIR</button>` +
+        `<button class="ctl" data-a="dskauto" data-k="${k}">AUTO</button></div>`;
+    }).join('');
+    const tabs = meKeys.length > 1 ? '<div class="tabs">' + meKeys.map((k) =>
+      `<button class="tab ${Number(k) === this._me ? 'sel' : ''}" data-a="me" data-k="${k}">M/E ${k}</button>`).join('') + '</div>' : '';
+    const macros = d.macros.length ? '<div class="mac"><div class="lbl">MACROS</div><div class="mrow">' + d.macros.map((x, i) =>
+      `<button class="ctl" data-a="macro" data-i="${i}" title="${esc(x.name)}">${x.n}. ${esc(x.name)}</button>`).join('') + '</div></div>' : '';
+    const z = Number(this._config.zoom) || 1;
+    this.shadowRoot.innerHTML = `<style>
+      :host{display:block}
+      ha-card{display:block;background:#1b1c1e;color:#d8dbe0;padding:14px;font-family:system-ui,Segoe UI,Roboto,sans-serif;--z:${z};font-size:calc(13px * var(--z))}
+      .top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+      .title{font-weight:600;letter-spacing:.04em;flex:1}
+      .tabs{display:flex;gap:6px}
+      .tab{background:#2a2c30;border:1px solid #3a3d43;color:#aeb3bb;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:inherit}
+      .tab.sel{background:#3a6df0;border-color:#3a6df0;color:#fff}
+      .main{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+      .buses{flex:1 1 520px;min-width:300px}
+      .bus{margin-bottom:12px}
+      .lbl{font-size:.8em;letter-spacing:.12em;color:#8b919a;margin-bottom:4px}
+      .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(78px*var(--z)),1fr));gap:5px}
+      .src{background:#33363b;border:1px solid #484c53;border-radius:3px;color:#e6e8eb;padding:calc(9px*var(--z)) 4px;
+        font-size:inherit;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+      .src:hover{border-color:#8b919a}
+      .src.prog{background:#e5312b;border-color:#ff6a65;color:#fff;box-shadow:0 0 10px #e5312b88}
+      .src.prev{background:#19b24b;border-color:#5fe48a;color:#fff;box-shadow:0 0 10px #19b24b88}
+      .trans{display:flex;flex-direction:column;gap:6px;min-width:calc(110px*var(--z))}
+      .ctl{background:#33363b;border:1px solid #484c53;border-radius:3px;color:#e6e8eb;padding:calc(12px*var(--z)) 10px;
+        font-size:inherit;font-weight:600;cursor:pointer}
+      .ctl:hover{border-color:#8b919a}
+      .ctl:active{filter:brightness(1.4)}
+      .ctl.cut{background:#7a1f1c;border-color:#c43f3a}
+      .ctl.auto{background:#8a5a14;border-color:#e0a030}
+      .ctl.onair{background:#e5312b;border-color:#ff6a65;color:#fff}
+      .dsks{display:flex;flex-direction:column;gap:8px;min-width:calc(120px*var(--z))}
+      .dsk{display:flex;flex-direction:column;gap:5px}
+      .mac{margin-top:6px;border-top:1px solid #33363b;padding-top:8px}
+      .mrow{display:flex;gap:6px;flex-wrap:wrap}
+      .toast{color:#e0a030;min-height:1.2em;font-size:.85em}
+    </style>
+    <ha-card>
+      <div class="top"><span class="title">${esc(this._config.title)}</span><span class="toast" id="toast"></span>${tabs}</div>
+      <div class="main">
+        <div class="buses">
+          <div class="bus"><div class="lbl">PROGRAM</div><div class="grid">${row(prog, 'prog', 'prog')}</div></div>
+          <div class="bus"><div class="lbl">PREVIEW</div><div class="grid">${row(prev, 'prev', 'prev')}</div></div>
+        </div>
+        <div class="trans"><div class="lbl">TRANSITION</div>
+          <button class="ctl cut" data-a="cut">CUT</button>
+          <button class="ctl auto" data-a="auto">AUTO</button></div>
+        <div class="dsks">${dsks}</div>
+      </div>${macros}
+    </ha-card>`;
+    this.shadowRoot.querySelector('ha-card').addEventListener('click', (e) => this._click(e));
+  }
+
+  _toast(m) {
+    const t = this.shadowRoot.getElementById('toast');
+    if (t) { t.textContent = m; clearTimeout(this._tt); this._tt = setTimeout(() => { t.textContent = ''; }, 2500); }
+  }
+
+  _click(e) {
+    const b = e.target.closest('button[data-a]');
+    if (!b || !this._d) return;
+    const a = b.dataset.a, d = this._d, me = d.mes[this._me], h = this._hass;
+    const call = (dom, svc, data) => h.callService(dom, svc, data);
+    if (a === 'me') { this._me = Number(b.dataset.k); this._sig = ''; this._render(); return; }
+    if (a === 'prev' || a === 'prog') {
+      const opt = me.program.options[Number(b.dataset.i)];
+      if (a === 'prog' && !this._config.hot_punch) { this._toast('Hot punch is off: set PREVIEW then CUT/AUTO'); return; }
+      const ent = a === 'prog' ? me.program : me.preview;
+      if (ent) call('select', 'select_option', { entity_id: ent.id, option: opt });
+    } else if (a === 'cut' || a === 'auto') {
+      if (me[a]) call('button', 'press', { entity_id: me[a].id });
+    } else if (a === 'dskair') {
+      const x = d.dsks[b.dataset.k].onair; if (x) call('switch', x.on ? 'turn_off' : 'turn_on', { entity_id: x.id });
+    } else if (a === 'dskauto') {
+      const x = d.dsks[b.dataset.k].auto; if (x) call('button', 'press', { entity_id: x.id });
+    } else if (a === 'macro') {
+      const x = d.macros[Number(b.dataset.i)]; if (x) { call('button', 'press', { entity_id: x.id }); this._toast('Macro: ' + x.name); }
+    }
+  }
+}
+
+if (!customElements.get('atem-panel-card')) customElements.define('atem-panel-card', AtemPanelCard);
+window.customCards = window.customCards || [];
+window.customCards.push({ type: 'atem-panel-card', name: 'ATEM panel',
+  description: 'Program/Preview/CUT/AUTO/DSK/macros like ATEM Software Control', preview: false });
+console.info('%c ATEM-PANEL-CARD %c ' + ATEM_VERSION + ' ', 'background:#e5312b;color:#fff', 'background:#222;color:#fff');
