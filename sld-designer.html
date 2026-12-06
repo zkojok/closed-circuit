@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Free Single Line Diagram Designer (SLD) | Closed Circuit</title>
-<meta name="description" content="Free online single line diagram tool for Lebanon: grid, generator subscription, ATS, hybrid solar inverter. Sizes cables, breakers, voltage drop and fault current, and prints A3.">
+<meta name="description" content="Free online single line diagram tool for Lebanon: grid, generator subscription, ATS, hybrid solar inverter. Sizes cables, breakers, voltage drop and fault current, and prints A4 with panel layout.">
 <meta property="og:title" content="Free Single Line Diagram Designer | Closed Circuit">
 <meta property="og:description" content="Draw and print an electrical single line diagram with cable and breaker sizing, in minutes.">
 <meta property="og:image" content="https://closedcircuiteng.com/img/og-cover.png">
@@ -46,13 +46,13 @@ table.ct input,table.ct select{padding:4px;font-size:12px}
 .sheet svg{display:block;width:100%;height:auto}
 @media (max-width:1000px){main{grid-template-columns:minmax(0,1fr);height:auto}.ed{border-right:0}}
 @media print{
-  @page{size:A3 landscape;margin:0}
+  @page{size:A4 landscape;margin:0}
   header,.ed,#warn{display:none!important}
   body{background:#fff}
   main{display:block;height:auto}
   .out{padding:0;overflow:visible}
   .sheet{box-shadow:none;margin:0;max-width:none;page-break-after:always;break-after:page}
-  .sheet svg{width:420mm;height:296mm}
+  .sheet svg{width:297mm;height:209mm}
 }
 #pro{position:fixed;inset:0;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
 #pro[hidden]{display:none}
@@ -75,7 +75,7 @@ header a{text-decoration:none}
   <button id="b-open">Open project</button>
   <input type="file" id="f-open" accept=".json" hidden>
   <span style="flex:1"></span>
-  <button class="pri" id="b-print">Print / PDF (A3)</button>
+  <button class="pri" id="b-print">Print / PDF (A4)</button>
 </header>
 <main>
   <div class="ed" id="ed"></div>
@@ -603,6 +603,79 @@ function boardSheets(b,startNo,tot,sheetOf,parentName){
   return out;
 }
 
+
+/* ================= Panel layout (front view of the board, DIN modules) ================= */
+function modsOf(dev,poles,In){ // approximate DIN width in 17.5 mm modules
+  const p=poles==='4P'?4:2;
+  if(dev==='MCCB'){return p===4?(In<=160?6:In<=250?8:14):(In<=160?4:6)}
+  return p;
+}
+function layoutPlan(b){
+  const fr=b._root||b._feed, units=[];
+  const mm=modsOf('MCB',fr.res.poles,rating(fr.res.In));
+  units.push({k:'iso',m:fr.res.In>63?mm+2:mm,t1:'Main',t2:fr.res.poles+' '+rating(fr.res.In)+' A',ref:'Q0',nm:'Main switch'});
+  if(!b._feed){
+    units.push({k:'rcd',m:mm,t1:'RCD S',t2:'300 mA',ref:'F1',nm:'Main RCD '+fr.res.poles+' '+rating(fr.res.In)+' A'});
+    units.push({k:'spd',m:b._ph===3?4:2,t1:'SPD',t2:'Type 2',ref:'F2',nm:'Surge protection'});
+  }
+  b._rows.forEach((r,i)=>{
+    const q=r.res, m=modsOf(q.dev,q.poles,q.In), addRcd=r.rcd&&q.dev!=='RCBO';
+    const nm=r.name.replace('→ ','');
+    units.push({k:q.dev==='RCBO'?'rcbo':'mcb',m:m,t1:q.curve+q.In,t2:q.poles+(q.dev==='RCBO'?' RCBO':''),ref:'Q'+(i+1),nm:nm,
+      rcd:addRcd?{m:q.poles==='4P'?4:2}:null,sub:r.kind==='b'});
+  });
+  const total=units.reduce((a,u)=>a+u.m+(u.rcd?u.rcd.m:0),0);
+  const need=Math.ceil(total*1.2);
+  const pack=cap=>{const rows=[[]],fill=[0];units.forEach(u=>{const w=u.m+(u.rcd?u.rcd.m:0);let r=rows.length-1;if(fill[r]+w>cap){rows.push([]);fill.push(0);r++}rows[r].push(u);fill[r]+=w});return {rows,fill}};
+  let cap=12,pk=pack(cap);
+  const fits=(c,pk)=>pk.rows.length<=4&&Math.max(...units.map(u=>u.m+(u.rcd?u.rcd.m:0)))<=c&&pk.fill.reduce((a,x)=>a+Math.max(0,c-x),0)>=need-total;
+  for(const c of [12,18,24]){cap=c;pk=pack(c);if(fits(c,pk))break}
+  return {cap,rows:pk.rows,fill:pk.fill,total,units};
+}
+const KCOL={iso:'#CBD5E1',rcd:'#FDE68A',spd:'#FECACA',mcb:'#E2E8F0',rcbo:'#BBF7D0'};
+function layoutSheet(b,no,tot){
+  const P=S.project, pl=layoutPlan(b), cap=pl.cap, nr=pl.rows.length;
+  let s=frame(P,'Panel layout — '+b.name,no,tot);
+  s+=T(40,60,'PANEL LAYOUT — '+b.name.toUpperCase(),{s:26,a:'start',w:700});
+  s+=T(40,86,'Front view, DIN-rail modules (1 module = 17.5 mm). '+pl.total+' modules used, '+(cap*nr-pl.total)+' spare in '+nr+' row'+(nr>1?'s':'')+' × '+cap+' modules.',{s:14,a:'start',c:'#333'});
+  const mw=Math.min(cap<=12?88:cap<=18?70:58,1380/cap), ox=60+ (1380-cap*mw)/2, top=170;
+  const pitch=Math.min(230,Math.floor(790/nr)), dh=Math.min(120,pitch-86);
+  const bw=cap*mw;
+  s+=RC(ox-26,top-34,bw+52,nr*pitch+86,{w:3,rx:8,f:'#FAFAFA'});
+  s+=T(ox-14,top-12,'ENCLOSURE · '+nr+' × '+cap+' modules',{a:'start',s:12,w:700,c:'#555'});
+  const lab=(cx,y,u)=>{
+    const nm=u.nm, w1=nm.length>14?nm.slice(0,nm.lastIndexOf(' ',14)>0?nm.lastIndexOf(' ',14):14):nm, w2=nm.slice(w1.length).trim();
+    return T(cx,y,u.ref,{s:12,w:700})+T(cx,y+14,w1,{s:10})+(w2?T(cx,y+26,w2.length>16?w2.slice(0,15)+'…':w2,{s:10}):'');
+  };
+  pl.rows.forEach((row,ri)=>{
+    const y0=top+ri*pitch;
+    s+=RC(ox-8,y0+dh/2-5,bw+16,10,{f:'#9CA3AF',c:'#6B7280',w:1}); // DIN rail
+    let x=ox;
+    row.forEach(u=>{
+      const w=u.m*mw, cx=x+w/2;
+      s+=RC(x+1,y0,w-2,dh,{f:KCOL[u.k],c:'#111',w:1.6,rx:3});
+      s+=RC(x+w/2-7,y0+10,14,26,{f:u.k==='iso'?'#DC2626':'#111',c:'#111',w:1}); // handle
+      s+=T(cx,y0+dh-34,u.t1,{s:Math.min(15,w/3.2),w:700})+T(cx,y0+dh-14,u.t2,{s:Math.min(11,w/3.8)});
+      s+=lab(cx,y0+dh+22,u);
+      x+=w;
+      if(u.rcd){const w2=u.rcd.m*mw,c2=x+w2/2;
+        s+=RC(x+1,y0,w2-2,dh,{f:KCOL.rcd,c:'#111',w:1.6,rx:3})+RC(c2-7,y0+10,14,26,{f:'#111'})+T(c2,y0+dh-34,'RCD',{s:Math.min(15,w2/3.2),w:700})+T(c2,y0+dh-14,'30 mA',{s:Math.min(11,w2/3.8)})+T(c2,y0+dh+22,u.ref,{s:12,w:700})+T(c2,y0+dh+36,'RCD add-on',{s:10});
+        x+=w2}
+    });
+    for(let sp=x;sp<ox+bw-0.5;sp+=mw){s+=RC(sp+2,y0+4,mw-4,dh-8,{f:'none',c:'#9CA3AF',w:1,d:'4 4',rx:3})}
+    if(row.length&&nr>0&&ri===nr-1||false){}
+  });
+  // N / PE bars
+  const by=top+nr*pitch-18;
+  s+=RC(ox,by,bw,12,{f:'#BFDBFE',c:'#1D4ED8',w:1})+T(ox-8,by+10,'N',{a:'end',s:11,w:700,c:'#1D4ED8'});
+  s+=RC(ox,by+18,bw,12,{f:'#BBF7D0',c:'#15803D',w:1})+T(ox-8,by+28,'PE',{a:'end',s:11,w:700,c:'#15803D'});
+  // legend
+  const lx=40, ly=SH-78;
+  [['iso','Main switch'],['rcd','RCD'],['spd','SPD'],['mcb','MCB / MCCB'],['rcbo','RCBO']].forEach(([k,t],i)=>{s+=RC(lx+i*150,ly,22,16,{f:KCOL[k],c:'#111',w:1})+T(lx+i*150+30,ly+13,t,{a:'start',s:11})});
+  s+=T(lx,ly+36,'Dashed = spare space (20% recommended). Widths are approximate; MCCBs usually mount on a plate. Check device dimensions with the manufacturer. Enclosure ≈ '+Math.round(cap*17.5+110)+' × '+Math.round(nr*150+170)+' mm (W × H, indicative).',{a:'start',s:11,c:'#555'});
+  return svgWrap(s);
+}
+
 function bomSheet(C,no,tot){
   let s=frame(S.project,'Bill of materials — protection & cables',no,tot);
   s+=T(40,60,'BILL OF MATERIALS',{s:24,a:'start',w:700});
@@ -638,14 +711,15 @@ function render(){
   const C=compute();
   const names={main:C.wholeMode?'inverter output (main bus)':'main bus',backup:'inverter output (backup bus)'};
   // sheet numbering
-  const pagesOf=b=>Math.max(1,Math.ceil(b._rows.length/13));
+  const pagesOf=b=>Math.max(1,Math.ceil(b._rows.length/13))+1; // +1 panel layout sheet
   let n=2;const start={};C.order.forEach(b=>{start[b.id]=n;n+=pagesOf(b)});
   const tot=n;
   const sheetOf=b=>start[b.id];
   let html=sourcesSheet(C,1,tot,sheetOf);
   C.order.forEach(b=>{
     const pn=b._isRoot?names[b._p]:(S.boards.find(x=>x.id===b._p)||{}).name;
-    boardSheets(b,start[b.id],tot,sheetOf,pn).forEach(x=>html+=x);
+    const bs=boardSheets(b,start[b.id],tot,sheetOf,pn);bs.forEach(x=>html+=x);
+    html+=layoutSheet(b,start[b.id]+bs.length,tot);
   });
   html+=FREE?lockedBom(tot):bomSheet(C,tot,tot);
   $('#sheets').innerHTML=html;
