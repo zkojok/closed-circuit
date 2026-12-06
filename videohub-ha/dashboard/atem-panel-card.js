@@ -19,7 +19,7 @@
  *   "DSK1 On Air" (switch), "DSK1 AUTO" (button), "Macro 3 Name" (button).
  * Pure ASCII source.
  */
-const ATEM_VERSION = '1.6.0';
+const ATEM_VERSION = '1.7.0';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 class AtemPanelCard extends HTMLElement {
@@ -290,8 +290,12 @@ class AtemPanelCard extends HTMLElement {
     }
     if (a === 'prev' && this._ext(me.program.options[Number(b.dataset.i)]) != null &&
         d.vh[this._ext(me.program.options[Number(b.dataset.i)])]) {
-      this._openPicker({ opt: me.program.options[Number(b.dataset.i)], me: b.dataset.me });
-      return;
+      const o3 = me.program.options[Number(b.dataset.i)];
+      if (me.preview && me.preview.state === o3) {   // already on preview: 2nd click = change router source
+        this._openPicker({ opt: o3, me: b.dataset.me });
+        return;
+      }
+      this._toast(o3 + ' on preview. Click it again to change its router source');
     }
     if (a === 'prev' || a === 'prog') {
       const opt = me.program.options[Number(b.dataset.i)];
@@ -315,7 +319,10 @@ class AtemPanelCard extends HTMLElement {
         if (live && !this._config.hot_punch) { this._toast('This keyer is ON AIR: set hot_punch: true to change its source live'); return; }
         const ent = a === 'kfill' ? x.fill : x.key;
         const opt = ent && ent.options[Number(b.dataset.i)], n2 = opt != null ? this._ext(opt) : undefined;
-        if (n2 != null && d.vh[n2]) { this._openPicker({ opt, me: b.dataset.me, ent: ent.id }); return; }
+        if (n2 != null && d.vh[n2]) {
+          if (ent.state === opt) { this._openPicker({ opt, me: b.dataset.me, ent: ent.id }); return; }
+          this._toast(opt + ' selected. Click it again to change its router source');
+        }
         if (n2 != null) this._toast(opt + ': router output ' + n2 + ' not found (' + Object.keys(d.vh).length + ' Videohub outputs seen). Is the Videohub bridge online?');
         if (ent) call('select', 'select_option', { entity_id: ent.id, option: opt });
       }
