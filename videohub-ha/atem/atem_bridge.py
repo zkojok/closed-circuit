@@ -98,8 +98,16 @@ class AtemIO:
     def preview(self, me): return self.sw.previewInput[me].videoSource.value
     def set_program(self, me, src): self.sw.setProgramInputVideoSource(me, src)
     def set_preview(self, me, src): self.sw.setPreviewInputVideoSource(me, src)
-    def cut(self, me): self.sw.execCutME(me)
-    def auto(self, me): self.sw.execAutoME(me)
+    def _me_cmd(self, cmd, me):
+        # Same packet as the library's execCutME/execAutoME, but without its `connected` check
+        # (that flag stays False on some switchers even though state arrives and other commands work).
+        sw = self.sw
+        sw._prepareCommandPacket(cmd, 4)
+        sw._outBuf.setU8(0, sw.atem.mixEffects[me].value)
+        sw._finishCommandPacket()
+
+    def cut(self, me): self._me_cmd("DCut", me)
+    def auto(self, me): self._me_cmd("DAut", me)
     def dsk_on_air(self, k): return bool(self.sw.downstreamKeyer[k].onAir)
     def set_dsk_on_air(self, k, v): self.sw.setDownstreamKeyerOnAir(k, bool(v))
     def dsk_auto(self, k): self.sw.execDownstreamKeyerAutoKeyer(k)
@@ -351,7 +359,7 @@ def main():
     c.will_set(STATUS, "offline", retain=True)
     io = AtemIO(a.atem, a.dsks)
     br = Bridge(io, c, allow_control=a.allow_control, control_mes=cm, allow_dsk=a.allow_dsk)
-    log.info("atem_bridge build 10")
+    log.info("atem_bridge build 11")
     log.info("control %s", "ENABLED" if a.allow_control else "DISABLED (read-only)")
 
     def on_connect(cl, userdata, flags, rc, *_):
