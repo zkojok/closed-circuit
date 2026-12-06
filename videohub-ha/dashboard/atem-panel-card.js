@@ -19,7 +19,7 @@
  *   "DSK1 On Air" (switch), "DSK1 AUTO" (button), "Macro 3 Name" (button).
  * Pure ASCII source.
  */
-const ATEM_VERSION = '1.8.0';
+const ATEM_VERSION = '1.9.0';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 class AtemPanelCard extends HTMLElement {
@@ -220,6 +220,14 @@ class AtemPanelCard extends HTMLElement {
       .pq{background:#2a2c30;border:1px solid #484c53;color:#e6e8eb;border-radius:4px;padding:6px 8px;font-size:inherit}
       .pg{overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(110px*var(--z)),1fr));gap:5px}
       .pf{display:flex;gap:8px;justify-content:flex-end}
+      /* 3D hardware-style keys: gloss + bevel overlay, drop shadow, press-down on click */
+      .src,.ctl,.tab{position:relative;border-radius:6px !important;filter:drop-shadow(0 3px 2px #000a);transition:transform .05s}
+      .src::after,.ctl::after,.tab::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+        background:linear-gradient(rgba(255,255,255,.2),rgba(255,255,255,0) 48%,rgba(0,0,0,.2));
+        box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -4px 0 rgba(0,0,0,.4),inset 1px 0 0 rgba(255,255,255,.1),inset -1px 0 0 rgba(0,0,0,.25)}
+      .src:hover,.ctl:hover,.tab:hover{filter:drop-shadow(0 3px 2px #000a) brightness(1.15)}
+      .src:active,.ctl:active,.tab:active{transform:translateY(3px);filter:drop-shadow(0 0 1px #000a)}
+      .src:active::after,.ctl:active::after,.tab:active::after{box-shadow:inset 0 2px 5px rgba(0,0,0,.6)}
     </style>
     <ha-card>
       <div class="top"><span class="title">${esc(this._config.title)}</span>${Object.keys(this._config.externals || {}).length ? `<span class="lbl" title="externals configured: ${Object.keys(d.vh).length} router outputs seen">ROUTER LINK: ${Object.keys(d.vh).length ? 'OK' : 'NOT FOUND'}</span>` : ''}<span class="toast" id="toast"></span></div>
