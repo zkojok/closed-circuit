@@ -702,10 +702,10 @@ h1,h2,h3,h4,.section-head h2,.cta-band h2{text-shadow:0 1px 1px rgba(0,0,0,.4),0
 #services .card-photo{--ac:#B5F23D;position:relative;isolation:isolate;padding:24px;min-height:440px;
   display:flex;flex-direction:column;justify-content:flex-end;gap:0;border-color:color-mix(in srgb,var(--ac) 45%,#1a2026);
   background:#0B0E11;background-image:none}
-#services .card-photo:nth-child(1){--ac:#FFB020}
+#services .card-photo:nth-child(1){--ac:#19C37D}
 #services .card-photo:nth-child(2){--ac:#27D3F5}
-#services .card-photo:nth-child(3){--ac:#FF5A6E}
-#services .card-photo:nth-child(4){--ac:#8FD41F}
+#services .card-photo:nth-child(3){--ac:#3B8BFF}
+#services .card-photo:nth-child(4){--ac:#B5F23D}
 #services .card-photo .card-img{position:absolute;inset:0;margin:0;aspect-ratio:auto;z-index:-2}
 #services .card-photo::after{content:"";position:absolute;inset:0;z-index:-1;
   background:linear-gradient(180deg,rgba(11,14,17,.05) 0%,rgba(11,14,17,.55) 45%,rgba(11,14,17,.95) 100%)}
