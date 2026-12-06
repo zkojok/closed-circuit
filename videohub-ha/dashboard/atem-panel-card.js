@@ -19,7 +19,7 @@
  *   "DSK1 On Air" (switch), "DSK1 AUTO" (button), "Macro 3 Name" (button).
  * Pure ASCII source.
  */
-const ATEM_VERSION = '1.5.1';
+const ATEM_VERSION = '1.6.0';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 class AtemPanelCard extends HTMLElement {
@@ -103,7 +103,7 @@ class AtemPanelCard extends HTMLElement {
     const sig = JSON.stringify([meKeys, meKeys.map((k) => [d.mes[k].program.state, d.mes[k].preview && d.mes[k].preview.state,
       d.mes[k].program.options]), Object.keys(d.dsks).map((k) => [d.dsks[k].onair && d.dsks[k].onair.on,
         d.dsks[k].fill && d.dsks[k].fill.state, d.dsks[k].key && d.dsks[k].key.state]),
-      d.macros.map((x) => x.name), this._config.zoom, Object.keys(d.vh).length, this._picker && [this._picker.opt, this._picker.me],
+      d.macros.map((x) => x.name), this._config.zoom, Object.keys(d.vh).length, this._picker && [this._picker.opt, this._picker.me, this._picker.ent],
       Object.keys(this._config.externals || {}).map((k) => this._extSrc(d, k)), this._ksel,
       Object.keys(d.keys).map((m) => Object.keys(d.keys[m]).map((k) => { const x = d.keys[m][k];
         return [x.onair && x.onair.on, x.fill && x.fill.state, x.key && x.key.state]; }))]);
@@ -130,7 +130,11 @@ class AtemPanelCard extends HTMLElement {
     this._ksel = this._ksel || {};
     const kbus = (kind, ent, cur, mk, sel) => ent ?
       `<div class="bus"><div class="lbl">${kind === 'fill' ? 'FILL' : 'KEY'}</div><div class="grid">` +
-      ent.options.map((o, i) => `<button class="src ${o === cur ? 'prev' : ''}" data-a="k${kind}" data-i="${i}" data-me="${mk}" data-v="${sel}" title="${esc(o)}">${esc(o)}</button>`).join('') +
+      ent.options.map((o, i) => {
+        const ext = this._ext(o) != null, rs = ext ? this._extSrc(d, o) : '';
+        return `<button class="src ${ext ? 'ext' : ''} ${o === cur ? 'prev' : ''}" data-a="k${kind}" data-i="${i}" data-me="${mk}" data-v="${sel}" title="${esc(o)}${rs ? ' <- ' + esc(rs) : ''}">` +
+          `${esc(o)}${ext ? `<small>${esc(rs || '...')}</small>` : ''}</button>`;
+      }).join('') +
       '</div></div>' : '';
     const kpanel = (mk) => {
       const ups = Object.keys(d.keys[mk] || {}).sort((a, b) => a - b).map((n) => ['k:' + n, 'KEY ' + n, d.keys[mk][n]]);
@@ -221,11 +225,22 @@ class AtemPanelCard extends HTMLElement {
     this.shadowRoot.querySelector('ha-card').addEventListener('click', (e) => this._click(e));
   }
 
+  _openPicker(pk) {
+    this._picker = pk;
+    this._sig = ''; this._render();
+    const q = this.shadowRoot.getElementById('pq');
+    if (q) q.addEventListener('input', () => {
+      const t = q.value.toLowerCase();
+      this.shadowRoot.querySelectorAll('#pg button').forEach((x) => { x.style.display = x.textContent.toLowerCase().includes(t) ? '' : 'none'; });
+    });
+  }
+
   _onAir(d) {
     const on = new Set();
     Object.keys(d.mes).forEach((k) => { if (d.mes[k].program) on.add(String(d.mes[k].program.state).toLowerCase()); });
-    Object.keys(d.dsks).forEach((k) => {
-      const x = d.dsks[k];
+    const keyers = Object.keys(d.dsks).map((k) => d.dsks[k]);
+    Object.keys(d.keys).forEach((m) => Object.keys(d.keys[m]).forEach((k) => keyers.push(d.keys[m][k])));
+    keyers.forEach((x) => {
       if (x.onair && x.onair.on) { if (x.fill) on.add(String(x.fill.state).toLowerCase()); if (x.key) on.add(String(x.key.state).toLowerCase()); }
     });
     return on;
@@ -246,7 +261,8 @@ class AtemPanelCard extends HTMLElement {
         this._toast(pk.opt + ' <- ' + option.replace(/^\d+ - /, ''));
       }
     }
-    if (me && me.preview) h.callService('select', 'select_option', { entity_id: me.preview.id, option: pk.opt });
+    if (pk.ent) h.callService('select', 'select_option', { entity_id: pk.ent, option: pk.opt });
+    else if (me && me.preview) h.callService('select', 'select_option', { entity_id: me.preview.id, option: pk.opt });
     this._picker = null; this._sig = ''; this._render();
   }
 
@@ -274,13 +290,7 @@ class AtemPanelCard extends HTMLElement {
     }
     if (a === 'prev' && this._ext(me.program.options[Number(b.dataset.i)]) != null &&
         d.vh[this._ext(me.program.options[Number(b.dataset.i)])]) {
-      this._picker = { opt: me.program.options[Number(b.dataset.i)], me: b.dataset.me };
-      this._sig = ''; this._render();
-      const q = this.shadowRoot.getElementById('pq');
-      if (q) q.addEventListener('input', () => {
-        const t = q.value.toLowerCase();
-        this.shadowRoot.querySelectorAll('#pg button').forEach((x) => { x.style.display = x.textContent.toLowerCase().includes(t) ? '' : 'none'; });
-      });
+      this._openPicker({ opt: me.program.options[Number(b.dataset.i)], me: b.dataset.me });
       return;
     }
     if (a === 'prev' || a === 'prog') {
@@ -304,7 +314,10 @@ class AtemPanelCard extends HTMLElement {
       } else {
         if (live && !this._config.hot_punch) { this._toast('This keyer is ON AIR: set hot_punch: true to change its source live'); return; }
         const ent = a === 'kfill' ? x.fill : x.key;
-        if (ent) call('select', 'select_option', { entity_id: ent.id, option: ent.options[Number(b.dataset.i)] });
+        const opt = ent && ent.options[Number(b.dataset.i)], n2 = opt != null ? this._ext(opt) : undefined;
+        if (n2 != null && d.vh[n2]) { this._openPicker({ opt, me: b.dataset.me, ent: ent.id }); return; }
+        if (n2 != null) this._toast(opt + ': router output ' + n2 + ' not found (' + Object.keys(d.vh).length + ' Videohub outputs seen). Is the Videohub bridge online?');
+        if (ent) call('select', 'select_option', { entity_id: ent.id, option: opt });
       }
     } else if (a === 'macro') {
       const x = d.macros[Number(b.dataset.i)]; if (x) { call('button', 'press', { entity_id: x.id }); this._toast('Macro: ' + x.name); }
