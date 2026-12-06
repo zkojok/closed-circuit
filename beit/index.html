@@ -37,6 +37,14 @@ input[type=text],select{font:inherit;color:var(--ink);background:var(--sunk);bor
 .wa{background:var(--wa);color:#fff;text-decoration:none;font-weight:700;border-radius:12px;padding:12px 18px;white-space:nowrap}
 .wa[aria-disabled="true"]{opacity:.45;pointer-events:none}
 .clear{background:none;border:0;color:var(--muted);font:inherit;text-decoration:underline;cursor:pointer}
+.meal{border:1px solid var(--line);border-radius:12px;background:var(--sunk);padding:8px 12px}
+.meal summary{display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600;list-style:none}
+.meal summary::-webkit-details-marker{display:none}
+.meal summary input{width:20px;height:20px;accent-color:var(--green);flex:none}
+.meal summary small{margin-inline-start:auto;color:var(--muted);font-weight:400}
+.meal ul{margin:8px 0 2px;padding:0 18px;color:var(--muted);font-size:.95rem}
+.tot{white-space:pre-line;background:var(--sunk);border-radius:10px;padding:10px;font-size:.95rem}
+.note{margin:0;color:var(--muted);font-size:.82rem}
 .lock{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;padding:16px;z-index:10}
 .lock form{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px;display:grid;gap:12px;width:min(320px,100%);text-align:center}
 .lock input{font:inherit;font-size:1.6rem;letter-spacing:.4em;text-align:center;direction:ltr;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:12px;padding:10px;width:100%;min-width:0}
@@ -51,6 +59,7 @@ input[type=text],select{font:inherit;color:var(--ink);background:var(--sunk);bor
 <main class="in">
   <div class="card"><label class="f">مين عم يبعت؟<select id="who"><option value="">—</option><option>محمد</option><option>حلا</option><option>منة</option><option>علي الأمير</option><option>عباس</option></select></label></div>
   <div id="cats"></div>
+  <div class="card"><h2>وجبات مقترحة</h2><label class="f">لكم شخص؟<select id="ppl"><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option><option>8</option><option>10</option><option>12</option></select></label><div id="meals" style="display:grid;gap:8px"></div><p class="note">علّم الأكلة اللي بدكن تطبخوها، والكميات تقريبية وبتتجمّع بالرسالة.</p><div class="tot" id="tot" hidden></div></div>
   <div class="card"><h2>غرض مش موجود هون؟</h2><label class="f">اكتبه، وإذا أكتر من واحد افصل بينهن بفاصلة<input type="text" id="other" placeholder="مثلاً: شوكولا، بطاريات"></label></div>
   <button class="clear" type="button" id="clear">امسح كل الاختيارات</button>
 </main>
@@ -69,17 +78,46 @@ input[type=text],select{font:inherit;color:var(--ink);background:var(--sunk);bor
   };
   const $ = s => document.querySelector(s), esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   $("#cats").innerHTML = Object.entries(ITEMS).map(([c, list], i) => `<div class="card"><h2>${c}</h2><div class="grid">${list.map((n, j) => `<label class="chip"><input type="checkbox" value="${esc(n)}" data-c="${esc(c)}" id="i${i}_${j}"><span>${esc(n)}</span></label>`).join("")}</div></div>`).join("");
+  // [name, qty for 6 people, unit]
+  const MEALS = {
+    "مجدّرة برغل":[["عدس",400,"غ"],["برغل خشن",300,"غ"],["بصل",1,"كغ"],["زيت قلي",150,"مل"],["ملح",1,"ملعقة"]],
+    "فتّوش":[["خس",1,"حبة"],["بندورة",600,"غ"],["خيار",3,"حبة"],["بقدونس",1,"ربطة"],["حامض",2,"حبة"],["خبز عربي",2,"رغيف"],["زيت زيتون",5,"ملاعق"]],
+    "فخاد دجاج مشوية مع بطاطا":[["فخاد دجاج",12,"قطعة"],["بطاطا",1.5,"كغ"],["ثوم",1,"راس"],["حامض",3,"حبة"],["زيت زيتون",6,"ملاعق"]],
+    "معكرونة بولونيز":[["معكرونة",600,"غ"],["لحمة مفرومة",600,"غ"],["بصل",2,"حبة"],["رب بندورة",100,"غ"],["ثوم",1,"راس"],["جبنة",150,"غ"]],
+    "كفتة بالفرن مع بطاطا":[["لحمة مفرومة",900,"غ"],["بصل",2,"حبة"],["بقدونس",1,"ربطة"],["بطاطا",1.2,"كغ"],["بندورة",4,"حبة"]],
+    "طاووق مع توم":[["صدر دجاج",1.2,"كغ"],["لبن",400,"غ"],["ثوم",1,"راس"],["حامض",2,"حبة"],["خبز عربي",3,"رغيف"]],
+    "مقلوبة دجاج":[["رز",600,"غ"],["دجاج كامل",1.5,"كغ"],["بصل",2,"حبة"],["زيت قلي",500,"مل"],["لبن",500,"غ"]],
+    "شوربة عدس بحامض":[["عدس",400,"غ"],["بطاطا",2,"حبة"],["بصل",2,"حبة"],["حامض",3,"حبة"],["خبز عربي",2,"رغيف"]]
+  };
+  const COUNT = new Set(["حبة","قطعة","رغيف","ربطة","راس"]);
+  const fmt = n => String(Math.round(n * 10) / 10).replace(/\.0$/, "");
+  function mealLines(){
+    const f = (+$("#ppl").value || 6) / 6, acc = {};
+    document.querySelectorAll("#meals input:checked").forEach(x => (MEALS[x.value] || []).forEach(([n, q, u]) => {
+      const k = n + "|" + u; acc[k] = (acc[k] || 0) + q * f;
+    }));
+    return Object.entries(acc).map(([k, q]) => { const [n, u] = k.split("|"); return `${n} — ${fmt(COUNT.has(u) ? Math.ceil(q) : q)} ${u}`; });
+  }
+  $("#meals").innerHTML = Object.entries(MEALS).map(([m, list], i) => `<details class="meal"><summary><input type="checkbox" value="${esc(m)}" id="m${i}" onclick="event.stopPropagation()"><span>${esc(m)}</span><small>تفاصيل</small></summary><ul class="mi" data-m="${esc(m)}"></ul></details>`).join("");
+  function renderMeals(){
+    const f = (+$("#ppl").value || 6) / 6;
+    document.querySelectorAll("#meals ul").forEach(ul => ul.innerHTML = MEALS[ul.dataset.m].map(([n, q, u]) => `<li>${esc(n)}: ${fmt(COUNT.has(u) ? Math.ceil(q * f) : q * f)} ${u}</li>`).join(""));
+  }
   function update(){
+    renderMeals();
+    const ml = mealLines(), tot = $("#tot"); tot.hidden = !ml.length; tot.textContent = ml.length ? "المجموع للوجبات:\n" + ml.join("\n") : "";
     const picked = [...document.querySelectorAll("#cats input:checked")].map(x => x.value);
     const extra = $("#other").value.split(/[،,]/).map(x => x.trim()).filter(Boolean);
-    const all = picked.concat(extra), who = $("#who").value;
+    const all = picked.concat(extra).concat(ml), who = $("#who").value;
     $("#count").textContent = all.length ? `اخترت ${all.length}` : "ما اخترت شي";
-    const msg = `بابا، ناقص بالبيت${who ? ` (من ${who})` : ""}:\n` + all.map(n => "▫️ " + n).join("\n");
+    const meals = [...document.querySelectorAll("#meals input:checked")].map(x => x.value);
+    const msg = `بابا، ناقص بالبيت${who ? ` (من ${who})` : ""}:\n` + all.map(n => "▫️ " + n).join("\n") + (meals.length ? `\n\nللوجبات (${$("#ppl").value} أشخاص): ${meals.join("، ")}` : "");
     $("#send").href = "https://wa.me/96170368646?text=" + encodeURIComponent(msg);
     $("#send").setAttribute("aria-disabled", String(!all.length));
   }
-  document.addEventListener("change", update); $("#other").addEventListener("input", update);
-  $("#clear").addEventListener("click", () => { document.querySelectorAll("#cats input").forEach(x => x.checked = false); $("#other").value = ""; update(); });
+  document.addEventListener("change", update);
+   $("#other").addEventListener("input", update);
+  $("#clear").addEventListener("click", () => { document.querySelectorAll("#cats input, #meals input").forEach(x => x.checked = false); $("#other").value = ""; update(); });
   update();
 
   // Simple 4-digit lock. Stops casual visitors only; the code is remembered on the phone after the first entry.
