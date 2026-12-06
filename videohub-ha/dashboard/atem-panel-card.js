@@ -19,7 +19,7 @@
  *   "DSK1 On Air" (switch), "DSK1 AUTO" (button), "Macro 3 Name" (button).
  * Pure ASCII source.
  */
-const ATEM_VERSION = '1.7.0';
+const ATEM_VERSION = '1.8.0';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 class AtemPanelCard extends HTMLElement {
@@ -118,7 +118,7 @@ class AtemPanelCard extends HTMLElement {
     const row = (k, cur, act, cls) => d.mes[k].program.options.map((o, i) => btn(o, o === cur ? cls : '', act, i, k)).join('');
     const meArr = meKeys.map((k) => {
       const m = d.mes[k];
-      return `<div class="meb"><div class="mel">M/E ${k}</div><div class="buses">` +
+      return `<div class="meb"><div class="mel">PROGRAM / PREVIEW</div><div class="buses">` +
         `<div class="bus"><div class="lbl">PROGRAM</div><div class="grid">${row(k, m.program.state, 'prog', 'prog')}</div></div>` +
         `<div class="bus"><div class="lbl">PREVIEW</div><div class="grid">${row(k, m.preview ? m.preview.state : null, 'prev', 'prev')}</div></div></div>` +
         `<div class="trans"><div class="lbl">TRANSITION</div>` +
@@ -146,7 +146,7 @@ class AtemPanelCard extends HTMLElement {
       const cur = all.find((x) => x[0] === sel)[2], isD = sel[0] === 'd';
       const tabs = all.map((x) => `<button class="tab ${x[0] === sel ? 'sel' : ''} ${x[2].onair && x[2].onair.on ? 'live' : ''}" data-a="ksel" data-me="${mk}" data-v="${x[0]}">${x[1]}</button>`).join('');
       const on = cur.onair && cur.onair.on;
-      return `<div class="meb kyb"><div class="mel">KEYERS (M/E ${mk})</div>` +
+      return `<div class="meb kyb"><div class="mel">KEYERS</div>` +
         `<div class="buses"><div class="tabs">${tabs}</div>` +
         kbus('fill', cur.fill, cur.fill && cur.fill.state, mk, sel) + kbus('key', cur.key, cur.key && cur.key.state, mk, sel) + '</div>' +
         `<div class="trans"><div class="lbl">${esc(all.find((x) => x[0] === sel)[1])}</div>` +
@@ -156,7 +156,7 @@ class AtemPanelCard extends HTMLElement {
     // Layout: like the hardware panel - highest M/E on top; keyers panel above each M/E (reverse_me: false = M/E 1 first)
     const rev = this._config.reverse_me !== false;
     const meOrder = rev ? [...meKeys].reverse() : [...meKeys];
-    const stack = meOrder.map((k) => kpanel(k) + meArr[meKeys.indexOf(k)]).join('');
+    const stack = meOrder.map((k) => `<div class="mefrm"><div class="mfl">M/E ${k}</div>${kpanel(k)}${meArr[meKeys.indexOf(k)]}</div>`).join('');
     const macros = d.macros.length ? '<div class="mac"><div class="lbl">MACROS</div><div class="mrow">' + d.macros.map((x, i) =>
       `<button class="ctl" data-a="macro" data-i="${i}" title="${esc(x.name)}">${x.n}. ${esc(x.name)}</button>`).join('') + '</div></div>' : '';
     let picker = '';
@@ -183,7 +183,10 @@ class AtemPanelCard extends HTMLElement {
       .kyb .tabs{margin-bottom:8px;flex-wrap:wrap}
       .kyb .mel{color:#e0a030}
       .main{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
-      .mes{flex:1 1 560px;min-width:300px;display:flex;flex-direction:column;gap:14px}
+      .mes{flex:1 1 560px;min-width:300px;display:flex;flex-direction:column;gap:26px}
+      .mefrm{position:relative;display:flex;flex-direction:column;gap:18px;border:2px solid #3a6df0;border-radius:12px;padding:22px 12px 12px;
+        box-shadow:0 0 14px #3a6df055, inset 0 0 14px #3a6df01f}
+      .mfl{position:absolute;top:-13px;left:18px;background:#1b1c1e;padding:0 10px;font-size:1.1em;font-weight:700;letter-spacing:.18em;color:#6f97ff}
       .meb{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;border:1px solid #33363b;border-radius:6px;padding:10px;position:relative}
       .mel{position:absolute;top:-9px;left:10px;background:#1b1c1e;padding:0 6px;font-size:.8em;letter-spacing:.12em;color:#3a6df0;font-weight:600}
       .buses{flex:1 1 480px;min-width:260px}

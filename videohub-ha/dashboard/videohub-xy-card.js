@@ -18,7 +18,7 @@
  *   preview_width: 200                 # thumbnail width in px (default 200)
  *   preview_view: live                 # live | auto
  */
-const VH_VERSION = '1.6.1';
+const VH_VERSION = '1.7.0';
 
 const VH_LOCK =
   '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M12 1a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5zm-3 8V6a3 3 0 1 1 6 0v3z"/></svg>';
@@ -459,6 +459,11 @@ class VideohubPanelCard extends VideohubXYCard {
     --ha-card-box-shadow:none; --ha-card-border-radius:0; --ha-card-border-width:0; }
   .pv > * { flex:1; min-width:0; }
   .sec { padding:10px 14px 4px; font:11px ui-monospace,Consolas,monospace; letter-spacing:1.4px; color:var(--vh-dim); }
+  .frm { position:relative; margin:18px 14px 6px; padding:16px 0 4px; border:2px solid var(--vh-grid2); border-radius:12px; }
+  .frm .keys { padding:6px 12px 10px; }
+  .frl { position:absolute; top:-11px; left:16px; padding:0 10px; background:var(--vh-bg); font:700 13px ui-monospace,Consolas,monospace; letter-spacing:2px; }
+  .frm.fd { border-color:#f59e0b; box-shadow:0 0 12px #f59e0b44, inset 0 0 12px #f59e0b14; } .fd .frl { color:#f59e0b; }
+  .frm.fs { border-color:#3b82f6; box-shadow:0 0 12px #3b82f644, inset 0 0 12px #3b82f614; } .fs .frl { color:#60a5fa; }
   .keys { display:grid; gap:calc(6px * var(--z)); padding:6px 14px 10px;
     grid-template-columns:repeat(auto-fill, minmax(calc(84px * var(--z)), 1fr)); }
   .key { position:relative; min-height:calc(54px * var(--z)); padding:calc(6px * var(--z)) calc(7px * var(--z)) calc(9px * var(--z));
@@ -511,9 +516,7 @@ class VideohubPanelCard extends VideohubXYCard {
     <div class="knob"><button id="sPrev" title="Previous source">\u25c0</button><button id="sNext" title="Next source">\u25b6</button></div>
     ${c.preview ? '<div class="pv" id="pv"></div>' : ''}
   </div>
-  ${c.sources_first === false
-    ? '<div class="sec">DESTINATIONS</div><div class="keys" id="dk"></div><div class="sec">SOURCES</div><div class="keys" id="sk"></div>'
-    : '<div class="sec">SOURCES</div><div class="keys" id="sk"></div><div class="sec">DESTINATIONS</div><div class="keys" id="dk"></div>'}
+  ${c.sources_first === false ? '<div class="frm fd"><div class="frl">DESTINATIONS</div><div class="keys" id="dk"></div></div><div class="frm fs"><div class="frl">SOURCES</div><div class="keys" id="sk"></div></div>' : '<div class="frm fs"><div class="frl">SOURCES</div><div class="keys" id="sk"></div></div><div class="frm fd"><div class="frl">DESTINATIONS</div><div class="keys" id="dk"></div></div>'}
   <div class="legend"><span><i style="background:var(--vh-pend)"></i>selected / pending</span>
     <span><i style="background:var(--vh-on)"></i>current source</span>
     <span style="color:var(--vh-warn)">${VH_LOCK} protected output</span></div>
