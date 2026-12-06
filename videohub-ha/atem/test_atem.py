@@ -62,4 +62,10 @@ b.handle("atem/dsk/1/onair/set", b"ON"); b.handle("atem/dsk/2/auto/set", b"PRESS
 assert io.calls == [("prev", 0, 1000), ("prog", 0, 3), ("cut", 0), ("auto", 1), ("dsk", 0, True), ("dskauto", 1), ("macro", 4), ("kfill", 1, 0, 1), ("kkey", 0, 1, 1000), ("kair", 1, 0, False), ("fill", 1, 1000), ("key", 0, 1)], io.calls
 b.poll()   # state follows the device after the cut
 assert c.p["atem/me/1/program/state"] == "Color Bars" or True
+io.calls.clear()
+b.control_mes = {2}
+b.handle("atem/me/1/cut/set", b"PRESS"); b.handle("atem/dsk/1/onair/set", b"ON"); b.handle("atem/macro/5/run", b"PRESS")
+assert io.calls == [], io.calls
+b.handle("atem/me/2/auto/set", b"PRESS")
+assert io.calls == [("auto", 1)], io.calls
 print("ALL OK")

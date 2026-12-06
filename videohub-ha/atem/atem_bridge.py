@@ -134,8 +134,10 @@ def slug(s):
 
 
 class Bridge:
-    def __init__(self, io, client, prefix="homeassistant", allow_control=False):
+    def __init__(self, io, client, prefix="homeassistant", allow_control=False, control_mes=None, allow_dsk=False):
         self.io, self.c, self.disc = io, client, prefix
+        self.control_mes = control_mes     # e.g. {2}: only these M/Es accept commands (None = all)
+        self.allow_dsk = allow_dsk
         self.allow_control = allow_control   # False = read-only: commands are ignored
         self.sig = None
         self.last = {}
@@ -271,6 +273,12 @@ class Bridge:
                 log.warning("READ-ONLY mode: ignored command %s", topic)
             return
         payload = payload.strip() if isinstance(payload, str) else payload.decode().strip()
+        if self.control_mes is not None and topic.endswith(("/set", "/run")):
+            mm = re.match(r"atem/me/(\d+)/", topic)
+            ok = (int(mm.group(1)) in self.control_mes) if mm else self.allow_dsk
+            if not ok:
+                log.warning("SAFE MODE: ignored command %s (only M/E %s allowed)", topic, sorted(self.control_mes))
+                return
         m = re.fullmatch(r"atem/me/(\d+)/key/(\d+)/(fill|key|onair)/set", topic)
         if m:
             me, k, kind = int(m.group(1)) - 1, int(m.group(2)) - 1, m.group(3)
@@ -324,7 +332,12 @@ def main():
     ap.add_argument("--allow-control", action="store_true",
                     default=os.environ.get("ATEM_ALLOW_CONTROL", "") in ("1", "true", "yes"),
                     help="send commands to the ATEM (default: read-only)")
+    ap.add_argument("--control-mes", default=os.environ.get("ATEM_CONTROL_MES", ""),
+                    help="comma list of M/Es allowed to be controlled, e.g. 2 (default: all)")
+    ap.add_argument("--allow-dsk", action="store_true",
+                    default=os.environ.get("ATEM_ALLOW_DSK", "") in ("1", "true", "yes"))
     a = ap.parse_args()
+    cm = {int(x) for x in str(a.control_mes).replace(" ", "").split(",") if x.isdigit()} or None
     if not a.atem:
         raise SystemExit("Set ATEM_HOST or --atem <ip>")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -337,8 +350,8 @@ def main():
         c.username_pw_set(a.mqtt_user, a.mqtt_password)
     c.will_set(STATUS, "offline", retain=True)
     io = AtemIO(a.atem, a.dsks)
-    br = Bridge(io, c, allow_control=a.allow_control)
-    log.info("atem_bridge build 9")
+    br = Bridge(io, c, allow_control=a.allow_control, control_mes=cm, allow_dsk=a.allow_dsk)
+    log.info("atem_bridge build 10")
     log.info("control %s", "ENABLED" if a.allow_control else "DISABLED (read-only)")
 
     def on_connect(cl, userdata, flags, rc, *_):
