@@ -27,7 +27,7 @@ class AtemIO:
             self.sw.connect(self.host)
             t0 = time.time()
             while time.time() - t0 < 15:
-                if self.sw.connected:
+                if self.connected:
                     time.sleep(2)   # let the initial state dump arrive
                     return
                 time.sleep(0.2)
@@ -38,7 +38,10 @@ class AtemIO:
                 pass
 
     @property
-    def connected(self): return bool(self.sw.connected)
+    def connected(self):
+        # The library's `connected` flag can stay False even while the ATEM is sending its full
+        # state (seen on a Constellation HD). Treat "model + M/E count known" as connected too.
+        return bool(self.sw.connected) or bool(self.sw.atemModel and self.sw.topology.mEs)
     @property
     def model(self): return str(self.sw.atemModel or "ATEM")
     def num_mes(self): return int(self.sw.topology.mEs or 1)
