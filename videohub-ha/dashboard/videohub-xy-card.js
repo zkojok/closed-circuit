@@ -18,7 +18,7 @@
  *   preview_width: 200                 # thumbnail width in px (default 200)
  *   preview_view: live                 # live | auto
  */
-const VH_VERSION = '1.12.0';
+const VH_VERSION = '1.13.0';
 
 const VH_LOCK =
   '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M12 1a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5zm-3 8V6a3 3 0 1 1 6 0v3z"/></svg>';
@@ -251,6 +251,16 @@ class VideohubXYCard extends HTMLElement {
   #take { background:linear-gradient(#22c55e,#15803d); border-color:#86efac; color:#04210f; text-shadow:none; }
   .bar button { background:linear-gradient(#8b5cf6,#5b21b6); border-color:#c4b5fd; }
   .bar button[disabled] { filter:grayscale(.8) brightness(.7) drop-shadow(0 2px 1px #000a); cursor:default; transform:none; }
+  /* 3D name tiles: destinations (rows, amber) and sources (columns, blue) */
+  .oh::before, .ih::before { content:''; position:absolute; inset:2px; border-radius:7px; z-index:-1; pointer-events:none; }
+  .oh::before { background:linear-gradient(#6b4a10,#3a2708); border:1px solid #f59e0b;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.3), inset 0 -3px 0 rgba(0,0,0,.45), 0 2px 3px rgba(0,0,0,.6); }
+  .ih::before { background:linear-gradient(#1d4f9a,#0f2a55); border:1px solid #3b82f6;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.3), inset 0 -3px 0 rgba(0,0,0,.45), 0 2px 3px rgba(0,0,0,.6); }
+  .oh { color:#fff !important; padding-left:12px; text-shadow:0 1px 2px #000; }
+  .oh b { color:#fde68a !important; }
+  .ih span { color:#fff !important; text-shadow:0 1px 2px #000; position:relative; }
+  .oh:hover::before { filter:brightness(1.25); } .ih:hover::before { filter:brightness(1.25); }
   @keyframes pulse { 50% { transform:scale(.6); } }
   .legend { display:flex; gap:16px; padding:9px 14px; border-top:1px solid var(--vh-grid);
     font:11px ui-monospace,Consolas,monospace; color:var(--vh-dim); }
