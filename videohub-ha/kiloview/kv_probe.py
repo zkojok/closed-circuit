@@ -40,15 +40,26 @@ def main():
     user, pw = os.environ.get("KV_USER", "admin"), os.environ.get("KV_PASS", "admin")
     out = [f"Kiloview probe {ip}"]
     base = None
-    for scheme in ("https", "http"):
-        try:
-            b = f"{scheme}://{ip}"
-            r = call(b, "/users/login", "POST", {"username": user, "password": pw})
-            base = b
-            out.append(f"login via {scheme}: {r.get('result')}")
+    r = {}
+    variants = [("POST", "/users/login"), ("GET", "/users/login"), ("POST", "/user/login"), ("GET", "/user/login"),
+                ("POST", "/login"), ("GET", "/login"), ("POST", "/v1/users/login"), ("POST", "/system/login")]
+    from urllib.parse import urlencode
+    for scheme in ("http", "https"):
+        b = f"{scheme}://{ip}"
+        for m, p in variants:
+            try:
+                if m == "POST":
+                    r = call(b, p, "POST", {"username": user, "password": pw})
+                else:
+                    r = call(b, p + "?" + urlencode({"username": user, "password": pw}), "GET")
+                out.append(f"{scheme} {m} /api{p}: {str(r.get('result'))}")
+                if str(r.get("result")).lower() == "ok" or (isinstance(r.get("data"), dict) and r["data"].get("token")):
+                    base = b
+                    break
+            except Exception as e:
+                out.append(f"{scheme} {m} /api{p}: {e}")
+        if base:
             break
-        except Exception as e:
-            out.append(f"login via {scheme} failed: {e}")
     if not base:
         open(f"kv_probe_{ip}.txt", "w").write("\n".join(out)); print("\n".join(out)); sys.exit(2)
     tok = (r.get("data") or r).get("token") if isinstance(r, dict) else None
