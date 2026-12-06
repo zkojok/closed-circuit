@@ -18,7 +18,7 @@
  *   preview_width: 200                 # thumbnail width in px (default 200)
  *   preview_view: live                 # live | auto
  */
-const VH_VERSION = '1.14.0';
+const VH_VERSION = '1.14.1';
 
 const VH_LOCK =
   '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M12 1a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5zm-3 8V6a3 3 0 1 1 6 0v3z"/></svg>';
@@ -607,6 +607,19 @@ class VideohubPanelCard extends VideohubXYCard {
   .seg button.sel { color:#eef3ff !important; }
   .key.air, .key.pvw { color:#e6ebf2 !important; }
   .key.air .nm, .key.pvw .nm { color:#f1e6e6 !important; }
+  /* panel: calmer, less glaring text */
+  .key .nm { color:#b4bcc8 !important; font-weight:500 !important; }
+  .key.d .nm { color:#d9c9a5 !important; }
+  .key.s .nm { color:#b9cbe6 !important; }
+  .key small { color:#8d96a3 !important; font-weight:600 !important; }
+  .key.d small span:first-child { color:#d8ad4e !important; } .key.s small span:first-child { color:#7fa6dc !important; }
+  .key em { color:#7f8896 !important; font-weight:500 !important; }
+  .key.d.has em { color:#d8ad4e !important; }
+  .key.s.cur .nm { color:#c6e8d2 !important; } .key.d.sel .nm { color:#f0dfb0 !important; }
+  .key.air .nm, .key.pvw .nm { color:#f0e6e6 !important; }
+  .lc small { color:#7f9cc4 !important; font-weight:600 !important; }
+  .lcd .lc:first-child b { color:#dccfae !important; } .lcd .lc:nth-child(2) b { color:#b4c8e2 !important; }
+  .bar button { color:#cfd5de !important; }
   @keyframes blink { 50% { filter:brightness(1.6); } }
   .legend { display:flex; gap:16px; padding:9px 14px; border-top:1px solid var(--vh-grid);
     font:11px ui-monospace,Consolas,monospace; color:var(--vh-dim); }
