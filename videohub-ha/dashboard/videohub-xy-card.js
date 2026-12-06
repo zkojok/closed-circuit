@@ -18,7 +18,7 @@
  *   preview_width: 200                 # thumbnail width in px (default 200)
  *   preview_view: live                 # live | auto
  */
-const VH_VERSION = '1.13.0';
+const VH_VERSION = '1.14.0';
 
 const VH_LOCK =
   '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M12 1a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5zm-3 8V6a3 3 0 1 1 6 0v3z"/></svg>';
@@ -257,10 +257,17 @@ class VideohubXYCard extends HTMLElement {
     box-shadow:inset 0 1px 0 rgba(255,255,255,.3), inset 0 -3px 0 rgba(0,0,0,.45), 0 2px 3px rgba(0,0,0,.6); }
   .ih::before { background:linear-gradient(#1d4f9a,#0f2a55); border:1px solid #3b82f6;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.3), inset 0 -3px 0 rgba(0,0,0,.45), 0 2px 3px rgba(0,0,0,.6); }
-  .oh { color:#fff !important; padding-left:12px; text-shadow:0 1px 2px #000; }
-  .oh b { color:#fde68a !important; }
-  .ih span { color:#fff !important; text-shadow:0 1px 2px #000; position:relative; }
+  .oh { color:#e9dcc2 !important; padding-left:12px; text-shadow:none; font-weight:500; }
+  .oh b { color:#e8c97a !important; }
+  .ih span { color:#c9d8ee !important; text-shadow:none; position:relative; font-weight:500; }
   .oh:hover::before { filter:brightness(1.25); } .ih:hover::before { filter:brightness(1.25); }
+  /* softer text: no pure white */
+  .key .nm { color:#d3d8e0 !important; font-weight:600; }
+  .lcd .lc:first-child b { color:#eadcb8 !important; } .lcd .lc:nth-child(2) b { color:#c3d6ee !important; }
+  .bar button { color:#e1e5eb; text-shadow:none; }
+  .seg button.sel { color:#eef3ff !important; }
+  .key.air, .key.pvw { color:#e6ebf2 !important; }
+  .key.air .nm, .key.pvw .nm { color:#f1e6e6 !important; }
   @keyframes pulse { 50% { transform:scale(.6); } }
   .legend { display:flex; gap:16px; padding:9px 14px; border-top:1px solid var(--vh-grid);
     font:11px ui-monospace,Consolas,monospace; color:var(--vh-dim); }
@@ -593,6 +600,13 @@ class VideohubPanelCard extends VideohubXYCard {
   .key { filter:drop-shadow(0 2px 1px #0008) !important; }
   .key::before { box-shadow:inset 0 1px 0 rgba(255,255,255,.22), inset 0 -3px 0 rgba(0,0,0,.3) !important;
     background:linear-gradient(rgba(255,255,255,.08), rgba(255,255,255,0) 50%, rgba(0,0,0,.12)) !important; }
+  /* softer text: no pure white */
+  .key .nm { color:#d3d8e0 !important; font-weight:600; }
+  .lcd .lc:first-child b { color:#eadcb8 !important; } .lcd .lc:nth-child(2) b { color:#c3d6ee !important; }
+  .bar button { color:#e1e5eb; text-shadow:none; }
+  .seg button.sel { color:#eef3ff !important; }
+  .key.air, .key.pvw { color:#e6ebf2 !important; }
+  .key.air .nm, .key.pvw .nm { color:#f1e6e6 !important; }
   @keyframes blink { 50% { filter:brightness(1.6); } }
   .legend { display:flex; gap:16px; padding:9px 14px; border-top:1px solid var(--vh-grid);
     font:11px ui-monospace,Consolas,monospace; color:var(--vh-dim); }
