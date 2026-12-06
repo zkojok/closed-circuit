@@ -16,6 +16,7 @@ class AtemIO:
         import PyATEMMax
         self.sw = PyATEMMax.ATEMMax()
         self.host = host
+        self.all_sources = os.environ.get("ATEM_ALL_SOURCES", "") in ("1", "true", "yes")
         self.dsks = dsks   # override: the library can misreport the DSK count
         self.A = PyATEMMax
 
@@ -61,9 +62,15 @@ class AtemIO:
                 name = self.sw.inputProperties[c].longName
             except Exception:
                 continue
-            if name:
+            if name and (self.all_sources or self._useful(int(c.value))):
                 out.append((int(c.value), str(name)))
         return out
+
+    @staticmethod
+    def _useful(i):
+        """Black, the numbered inputs, colour bars, colour generators, media players,
+        Super Source and the M/E program buses - hides aux/clean-feed/mask/direct sources."""
+        return (0 <= i <= 40 or i in (1000, 2001, 2002, 3010, 3020, 6000, 6001, 10010, 10020, 10030, 10040))
 
     def macros(self):
         out = []
@@ -222,7 +229,7 @@ def main():
     c.will_set(STATUS, "offline", retain=True)
     io = AtemIO(a.atem, a.dsks)
     br = Bridge(io, c, allow_control=a.allow_control)
-    log.info("atem_bridge build 4")
+    log.info("atem_bridge build 5")
     log.info("control %s", "ENABLED" if a.allow_control else "DISABLED (read-only)")
 
     def on_connect(cl, userdata, flags, rc, *_):
