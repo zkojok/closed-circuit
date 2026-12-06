@@ -18,7 +18,7 @@
  *   preview_width: 200                 # thumbnail width in px (default 200)
  *   preview_view: live                 # live | auto
  */
-const VH_VERSION = '1.8.0';
+const VH_VERSION = '1.9.0';
 
 const VH_LOCK =
   '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M12 1a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5zm-3 8V6a3 3 0 1 1 6 0v3z"/></svg>';
@@ -499,6 +499,37 @@ class VideohubPanelCard extends VideohubXYCard {
   .key:hover { filter:drop-shadow(0 3px 2px #000a) brightness(1.2); }
   .key:active { transform:translateY(3px); filter:drop-shadow(0 0 1px #000a); }
   .key:active::before { box-shadow:inset 0 2px 5px rgba(0,0,0,.6); }
+  /* 3D toolbar keys + LCD bezels (panel card) */
+  .bar button, .knob button { position:relative; border-radius:8px; border:1px solid rgba(255,255,255,.18); color:#fff; text-shadow:0 1px 1px #0008;
+    background:linear-gradient(#5b616b,#3a3e45); filter:drop-shadow(0 3px 2px #000a); transition:transform .05s; }
+  .bar button::after, .knob button::after { content:''; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+    background:linear-gradient(rgba(255,255,255,.2), rgba(255,255,255,0) 48%, rgba(0,0,0,.2));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.4), inset 0 -4px 0 rgba(0,0,0,.4), inset 1px 0 0 rgba(255,255,255,.1), inset -1px 0 0 rgba(0,0,0,.25); }
+  .bar button:hover, .knob button:hover { filter:drop-shadow(0 3px 2px #000a) brightness(1.2); }
+  .bar button:active, .knob button:active { transform:translateY(3px); filter:drop-shadow(0 0 1px #000a); }
+  .bar button:active::after, .knob button:active::after { box-shadow:inset 0 2px 5px rgba(0,0,0,.6); }
+  #zOut, #zIn { background:linear-gradient(#6b7280,#3f444d); }
+  #mTake, #mAuto { background:linear-gradient(#4b5563,#2b303a); }
+  .seg button.sel { background:linear-gradient(#3b82f6,#1d4ed8) !important; border-color:#93c5fd !important; box-shadow:0 0 10px #3b82f688; }
+  #lkEdit { background:linear-gradient(#d97706,#92400e); border-color:#fbbf24; }
+  #lock { background:linear-gradient(#b91c1c,#7f1d1d); border-color:#f87171; }
+  button.lock.unl { background:linear-gradient(#22c55e,#15803d) !important; border-color:#86efac !important; color:#04210f; }
+  #lkEdit.unl { background:linear-gradient(#fde047,#ca8a04) !important; border-color:#fef08a !important; color:#2a1d00; }
+  #clr { background:linear-gradient(#ea580c,#9a3412); border-color:#fdba74; }
+  #take { background:linear-gradient(#22c55e,#15803d); border-color:#86efac; color:#04210f; text-shadow:none; }
+  .knob button { background:linear-gradient(#8b5cf6,#5b21b6); border-color:#c4b5fd; }
+  .bar button[disabled] { filter:grayscale(.8) brightness(.7) drop-shadow(0 2px 1px #000a); cursor:default; transform:none; }
+  .lc { position:relative; border-radius:12px; border:2px solid; padding:10px 14px; filter:drop-shadow(0 4px 3px #000a);
+    background:linear-gradient(#0e2a4a,#06121f);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.22), inset 0 -4px 0 rgba(0,0,0,.45), inset 0 0 22px #000c; }
+  .lc::after { content:''; position:absolute; left:6px; right:6px; top:4px; height:38%; border-radius:8px; pointer-events:none;
+    background:linear-gradient(rgba(255,255,255,.12), rgba(255,255,255,0)); }
+  .lcd .lc:first-child { border-color:#f59e0b; box-shadow:0 0 14px #f59e0b55, inset 0 2px 0 rgba(255,255,255,.22), inset 0 -4px 0 rgba(0,0,0,.45), inset 0 0 22px #000c; }
+  .lcd .lc:first-child small { color:#fbbf24; font-weight:700; letter-spacing:2px; }
+  .lcd .lc:first-child b { color:#ffe2a8; }
+  .lcd .lc:nth-child(2) { border-color:#3b82f6; box-shadow:0 0 14px #3b82f655, inset 0 2px 0 rgba(255,255,255,.22), inset 0 -4px 0 rgba(0,0,0,.45), inset 0 0 22px #000c; }
+  .lcd .lc:nth-child(2) small { color:#60a5fa; font-weight:700; letter-spacing:2px; }
+  .lcd .lc:nth-child(2) b { color:#cfe4ff; }
   @keyframes blink { 50% { filter:brightness(1.6); } }
   .legend { display:flex; gap:16px; padding:9px 14px; border-top:1px solid var(--vh-grid);
     font:11px ui-monospace,Consolas,monospace; color:var(--vh-dim); }
