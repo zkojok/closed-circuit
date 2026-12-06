@@ -730,3 +730,12 @@ html[dir=ltr] #services .card-photo:hover .more{transform:translateX(4px)}
   #services .card-photo:nth-child(4){animation-range:entry 15% entry 70%}
 }
 @media (prefers-reduced-motion:reduce){#services .card-photo{animation:none}}
+
+/* ===== Tighter vertical spacing between sections ===== */
+.hero{padding:72px 0 48px}
+.hero-sm{padding-block:56px 28px}
+section{padding:52px 0}
+.section-head{margin-bottom:32px}
+.hero-photo{margin-top:28px}
+.trust{margin-top:34px}
+@media (max-width:900px){.hero{padding:48px 0 36px}section{padding:38px 0}.section-head{margin-bottom:24px}}
