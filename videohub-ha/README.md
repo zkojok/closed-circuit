@@ -134,7 +134,7 @@ action:
 ```
 
 ## ATEM (سويتشر Blackmagic) ⇄ Home Assistant
-`atem/atem_bridge.py` نفس فكرة جسر الراوتر. بيعمل كيانات تلقائياً: **Program** و**Preview** لكل M/E (قوائم بأسماء المصادر)، أزرار **CUT** و**AUTO**، **DSK On Air** و**AUTO** لكل DSK، وزر لكل **Macro** مستخدم. الحالة بتتحدث من الجهاز (تغيير من لوحة الـ ATEM بينعكس بـ HA).
+`atem/atem_bridge.py` نفس فكرة جسر الراوتر. بيعمل كيانات تلقائياً: **Program** و**Preview** لكل M/E (قوائم بأسماء المصادر)، أزرار **CUT** و**AUTO**، وكل DSK: **On Air** و**AUTO** وباصّين **Fill** و**Key** لاختيار المصدر، وزر لكل **Macro** مستخدم. الحالة بتتحدث من الجهاز (تغيير من لوحة الـ ATEM بينعكس بـ HA).
 1. `pip install -r atem\requirements.txt`
 2. في `windows\config.bat` أضف السطر: `set ATEM_HOST=<IP الـ ATEM>`
 3. تشغيل يدوي: `windows\run_atem.bat`. تلقائي عند الدخول: `powershell -ExecutionPolicy Bypass -File install_atem_task.ps1`
@@ -152,3 +152,5 @@ title: ATEM 2 M/E
 hot_punch: true     # الضغط على مصدر في PROGRAM يقطع مباشرة
 ```
 غير مضاف بعد: الـ T-bar/نوع الانتقال، الصوت، Super Source.
+
+في اللوحة: كل DSK له باصّا FILL وKEY. تغيير مصدر DSK وهو **ON AIR** ممنوع إلا مع `hot_punch: true` (حماية من تغيير الهواء بالغلط).

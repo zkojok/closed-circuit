@@ -103,6 +103,10 @@ class AtemIO:
     def dsk_on_air(self, k): return bool(self.sw.downstreamKeyer[k].onAir)
     def set_dsk_on_air(self, k, v): self.sw.setDownstreamKeyerOnAir(k, bool(v))
     def dsk_auto(self, k): self.sw.execDownstreamKeyerAutoKeyer(k)
+    def dsk_fill(self, k): return self.sw.downstreamKeyer[k].fillSource.value
+    def dsk_key(self, k): return self.sw.downstreamKeyer[k].keySource.value
+    def set_dsk_fill(self, k, src): self.sw.setDownstreamKeyerFillSource(k, src)
+    def set_dsk_key(self, k, src): self.sw.setDownstreamKeyerKeySource(k, src)
     def run_macro(self, i): self.sw.setMacroAction(i, self.sw.atem.macroActions.runMacro)
 
 
@@ -153,6 +157,11 @@ class Bridge:
                 **base, "name": f"DSK{n} On Air", "unique_id": f"atem_dsk{n}_onair",
                 "state_topic": f"atem/dsk/{n}/onair/state", "command_topic": f"atem/dsk/{n}/onair/set",
                 "payload_on": "ON", "payload_off": "OFF", "icon": "mdi:layers"}))
+            for kind in ("fill", "key"):
+                self.pub(f"{self.disc}/select/atem/dsk{n}_{kind}/config", json.dumps({
+                    **base, "name": f"DSK{n} {kind.title()}", "unique_id": f"atem_dsk{n}_{kind}",
+                    "options": opts, "icon": "mdi:layers-outline", "state_topic": f"atem/dsk/{n}/{kind}/state",
+                    "command_topic": f"atem/dsk/{n}/{kind}/set"}))
             self.pub(f"{self.disc}/button/atem/dsk{n}_auto/config", json.dumps({
                 **base, "name": f"DSK{n} AUTO", "unique_id": f"atem_dsk{n}_auto",
                 "command_topic": f"atem/dsk/{n}/auto/set", "payload_press": "PRESS"}))
@@ -175,6 +184,8 @@ class Bridge:
             n = k + 1
             self.pub(f"{self.disc}/switch/atem/dsk{n}_onair/config", "")
             self.pub(f"{self.disc}/button/atem/dsk{n}_auto/config", "")
+            for kind in ("fill", "key"):
+                self.pub(f"{self.disc}/select/atem/dsk{n}_{kind}/config", "")
         used = {i + 1 for i, _ in io.macros()}
         for n in range(1, 101):
             if n not in used:
@@ -198,6 +209,10 @@ class Bridge:
                     state[f"atem/me/{me + 1}/{kind}/state"] = self.labels[v]
         for k in range(io.num_dsks()):
             state[f"atem/dsk/{k + 1}/onair/state"] = "ON" if io.dsk_on_air(k) else "OFF"
+            for kind, fn in (("fill", io.dsk_fill), ("key", io.dsk_key)):
+                v = fn(k)
+                if v in self.labels:
+                    state[f"atem/dsk/{k + 1}/{kind}/state"] = self.labels[v]
         for t, v in state.items():
             if self.last.get(t) != v:
                 self.last[t] = v
@@ -220,6 +235,14 @@ class Bridge:
                 if src is None:
                     log.warning("unknown source %r", payload); return
                 (io.set_program if kind == "program" else io.set_preview)(me, src)
+            return
+        m = re.fullmatch(r"atem/dsk/(\d+)/(fill|key)/set", topic)
+        if m:
+            k = int(m.group(1)) - 1
+            src = next((sid for sid, l in self.labels.items() if l == payload), None)
+            if src is None:
+                log.warning("unknown source %r", payload); return
+            (io.set_dsk_fill if m.group(2) == "fill" else io.set_dsk_key)(k, src)
             return
         m = re.fullmatch(r"atem/dsk/(\d+)/(onair|auto)/set", topic)
         if m:
@@ -258,7 +281,7 @@ def main():
     c.will_set(STATUS, "offline", retain=True)
     io = AtemIO(a.atem, a.dsks)
     br = Bridge(io, c, allow_control=a.allow_control)
-    log.info("atem_bridge build 7")
+    log.info("atem_bridge build 8")
     log.info("control %s", "ENABLED" if a.allow_control else "DISABLED (read-only)")
 
     def on_connect(cl, userdata, flags, rc, *_):

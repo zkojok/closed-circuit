@@ -5,12 +5,13 @@
  *   hot_punch: false      # (default off) true = clicking a PROGRAM button cuts straight to it
  *   zoom: 1.2
  *
+ * DSK blocks have FILL and KEY source buses; while a DSK is ON AIR changing its source needs hot_punch: true.
  * Reads the entities created by the bridge (matched by friendly name):
  *   "ME1 Program" / "ME1 Preview" (select), "ME1 CUT" / "ME1 AUTO" (button),
  *   "DSK1 On Air" (switch), "DSK1 AUTO" (button), "Macro 3 Name" (button).
  * Pure ASCII source.
  */
-const ATEM_VERSION = '1.1.1';
+const ATEM_VERSION = '1.2.0';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 class AtemPanelCard extends HTMLElement {
@@ -44,6 +45,8 @@ class AtemPanelCard extends HTMLElement {
         me[m[2].toLowerCase()] = { id, state: o.state, options: o.attributes.options || [] };
       } else if (dom === 'button' && (m = name.match(/(?:^|\s)ME(\d+) (CUT|AUTO)$/))) {
         (d.mes[m[1]] = d.mes[m[1]] || {})[m[2].toLowerCase()] = { id };
+      } else if (dom === 'select' && (m = name.match(/(?:^|\s)DSK(\d+) (Fill|Key)$/))) {
+        (d.dsks[m[1]] = d.dsks[m[1]] || {})[m[2].toLowerCase()] = { id, state: o.state, options: o.attributes.options || [] };
       } else if (dom === 'switch' && (m = name.match(/(?:^|\s)DSK(\d+) On Air$/))) {
         (d.dsks[m[1]] = d.dsks[m[1]] || {}).onair = { id, on: o.state === 'on' };
       } else if (dom === 'button' && (m = name.match(/(?:^|\s)DSK(\d+) AUTO$/))) {
@@ -68,7 +71,8 @@ class AtemPanelCard extends HTMLElement {
     if (!this._me || !d.mes[this._me]) this._me = Number(meKeys[0]);
     const me = d.mes[this._me];
     const sig = JSON.stringify([meKeys, meKeys.map((k) => [d.mes[k].program.state, d.mes[k].preview && d.mes[k].preview.state,
-      d.mes[k].program.options]), Object.keys(d.dsks).map((k) => d.dsks[k].onair && d.dsks[k].onair.on),
+      d.mes[k].program.options]), Object.keys(d.dsks).map((k) => [d.dsks[k].onair && d.dsks[k].onair.on,
+        d.dsks[k].fill && d.dsks[k].fill.state, d.dsks[k].key && d.dsks[k].key.state]),
       d.macros.map((x) => x.name), this._config.zoom]);
     if (sig === this._sig) return;
     this._sig = sig;
@@ -84,11 +88,16 @@ class AtemPanelCard extends HTMLElement {
         `<button class="ctl cut" data-a="cut" data-me="${k}">CUT</button>` +
         `<button class="ctl auto" data-a="auto" data-me="${k}">AUTO</button></div></div>`;
     }).join('');
+    const dskRow = (k, kind, cur) => d.dsks[k][kind].options.map((o, i) =>
+      `<button class="src ${o === cur ? 'prev' : ''}" data-a="dsk${kind}" data-i="${i}" data-k="${k}" title="${esc(o)}">${esc(o)}</button>`).join('');
     const dsks = Object.keys(d.dsks).sort((a, b) => a - b).map((k) => {
-      const x = d.dsks[k];
-      return `<div class="dsk"><div class="lbl">DSK ${k}</div>` +
-        `<button class="ctl ${x.onair && x.onair.on ? 'onair' : ''}" data-a="dskair" data-k="${k}">ON AIR</button>` +
-        `<button class="ctl" data-a="dskauto" data-k="${k}">AUTO</button></div>`;
+      const x = d.dsks[k], on = x.onair && x.onair.on;
+      const buses = (x.fill || x.key) ? '<div class="buses">' +
+        (x.fill ? `<div class="bus"><div class="lbl">FILL</div><div class="grid">${dskRow(k, 'fill', x.fill.state)}</div></div>` : '') +
+        (x.key ? `<div class="bus"><div class="lbl">KEY</div><div class="grid">${dskRow(k, 'key', x.key.state)}</div></div>` : '') + '</div>' : '<div class="buses"></div>';
+      return `<div class="meb dskb"><div class="mel">DSK ${k}</div>${buses}<div class="trans"><div class="lbl">KEYER</div>` +
+        `<button class="ctl ${on ? 'onair' : ''}" data-a="dskair" data-k="${k}">${on ? 'ON AIR' : 'OFF AIR'}</button>` +
+        `<button class="ctl auto" data-a="dskauto" data-k="${k}">AUTO</button></div></div>`;
     }).join('');
     const macros = d.macros.length ? '<div class="mac"><div class="lbl">MACROS</div><div class="mrow">' + d.macros.map((x, i) =>
       `<button class="ctl" data-a="macro" data-i="${i}" title="${esc(x.name)}">${x.n}. ${esc(x.name)}</button>`).join('') + '</div></div>' : '';
@@ -113,6 +122,7 @@ class AtemPanelCard extends HTMLElement {
         font-size:inherit;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
       .src:hover{border-color:#8b919a}
       .src.prog{background:#e5312b;border-color:#ff6a65;color:#fff;box-shadow:0 0 10px #e5312b88}
+      .dskb .mel{color:#e0a030}
       .src.prev{background:#19b24b;border-color:#5fe48a;color:#fff;box-shadow:0 0 10px #19b24b88}
       .trans{display:flex;flex-direction:column;gap:6px;min-width:calc(110px*var(--z))}
       .ctl{background:#33363b;border:1px solid #484c53;border-radius:3px;color:#e6e8eb;padding:calc(12px*var(--z)) 10px;
@@ -130,7 +140,7 @@ class AtemPanelCard extends HTMLElement {
     </style>
     <ha-card>
       <div class="top"><span class="title">${esc(this._config.title)}</span><span class="toast" id="toast"></span></div>
-      <div class="main"><div class="mes">${blocks}</div><div class="dsks">${dsks}</div>      </div>${macros}
+      <div class="main"><div class="mes">${blocks}${dsks}</div>      </div>${macros}
     </ha-card>`;
     this.shadowRoot.querySelector('ha-card').addEventListener('click', (e) => this._click(e));
   }
@@ -152,6 +162,10 @@ class AtemPanelCard extends HTMLElement {
       if (ent) call('select', 'select_option', { entity_id: ent.id, option: opt });
     } else if (a === 'cut' || a === 'auto') {
       if (me[a]) call('button', 'press', { entity_id: me[a].id });
+    } else if (a === 'dskfill' || a === 'dskkey') {
+      const x = d.dsks[b.dataset.k], ent = a === 'dskfill' ? x.fill : x.key;
+      if (x.onair && x.onair.on && !this._config.hot_punch) { this._toast('DSK is ON AIR: set hot_punch: true to change its source live'); return; }
+      if (ent) call('select', 'select_option', { entity_id: ent.id, option: ent.options[Number(b.dataset.i)] });
     } else if (a === 'dskair') {
       const x = d.dsks[b.dataset.k].onair; if (x) call('switch', x.on ? 'turn_off' : 'turn_on', { entity_id: x.id });
     } else if (a === 'dskauto') {
