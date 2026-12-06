@@ -15,6 +15,11 @@ ctx.check_hostname = False
 ctx.verify_mode = ssl.CERT_NONE
 
 
+import http.cookiejar
+_jar = http.cookiejar.CookieJar()
+_opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(_jar), urllib.request.HTTPSHandler(context=ctx))
+
+
 def call(base, path, method="GET", body=None, token=None, user=None):
     hdr = {"Content-Type": "application/json"}
     if token:
@@ -22,7 +27,7 @@ def call(base, path, method="GET", body=None, token=None, user=None):
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(base + "/api" + path, data=data, headers=hdr,
                                  method="POST" if method == "POST" else "GET")
-    with urllib.request.urlopen(req, timeout=10, context=ctx) as r:
+    with _opener.open(req, timeout=10) as r:
         return json.loads(r.read().decode("utf-8", "replace"))
 
 
@@ -54,23 +59,28 @@ def main():
     for p in ["/source/get.json", "/output/get.json", "/output/get.json?output=0", "/output/get.json?output=1",
               "/info/get.json", "/sys/device/get.json", "/network/get.json", "/output/list.json", "/source/groups/list.json"]:
         get(p)
-    # 2) login variants (only if the plain reads were refused)
+    # 2) login variants (the device answered sessionError -> it wants a login)
     tok = None
-    if all("ERROR" in x.split("\n")[1] or "401" in x or "403" in x for x in out[1:3]):
+    if any("sessionError" in x for x in out[1:3]):
         from urllib.parse import urlencode
-        for m, p in [("POST", "/user/login.json"), ("POST", "/users/login.json"), ("GET", "/user/login.json"), ("GET", "/users/login.json")]:
+        cands = []
+        for p in ["/user/login.json", "/users/login.json", "/user/login", "/users/login", "/login.json", "/system/login.json", "/auth/login.json"]:
+            cands += [("POST", p), ("GET", p)]
+        for m, p in cands:
             try:
-                q = p + "?" + urlencode({"username": user, "password": pw}) if m == "GET" else p
-                r = call(base, q, m, {"username": user, "password": pw} if m == "POST" else None)
-                out.append(f"login {m} /api{p}: {r.get('result')}")
-                tok = (r.get("data") or r).get("token")
-                if tok:
+                body = {"username": user, "password": pw}
+                q = p + "?" + urlencode(body) if m == "GET" else p
+                r = call(base, q, m, body if m == "POST" else None)
+                d = r.get("data") if isinstance(r.get("data"), dict) else r
+                tok = d.get("token") if isinstance(d, dict) else None
+                out.append(f"login {m} /api{p}: {r.get('result')} {r.get('msg', '')} token={'yes' if tok else 'no'}")
+                if str(r.get("result")).lower() == "ok":
                     break
             except Exception as e:
-                out.append(f"login {m} /api{p}: {e}")
-        if tok:
-            for p in ["/source/get.json", "/output/get.json?output=0", "/info/get.json"]:
-                get(p, tok)
+                out.append(f"login {m} /api{p}: {str(e)[:60]}")
+        out.append("cookies: " + ", ".join(c.name for c in _jar))
+        for p in ["/source/get.json", "/output/get.json?output=0", "/output/get.json?output=1", "/info/get.json"]:
+            get(p, tok)
     text = "\n".join(out)
     open(f"kv_probe_{ip}.txt", "w", encoding="utf-8").write(text)
     print(text[:1200]); print(f"\nSaved kv_probe_{ip}.txt")
