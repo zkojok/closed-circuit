@@ -132,3 +132,12 @@ action:
       title: "Signal problem"
       message: "{{ trigger.to_state.name }}"
 ```
+
+## ATEM (سويتشر Blackmagic) ⇄ Home Assistant
+`atem/atem_bridge.py` نفس فكرة جسر الراوتر. بيعمل كيانات تلقائياً: **Program** و**Preview** لكل M/E (قوائم بأسماء المصادر)، أزرار **CUT** و**AUTO**، **DSK On Air** و**AUTO** لكل DSK، وزر لكل **Macro** مستخدم. الحالة بتتحدث من الجهاز (تغيير من لوحة الـ ATEM بينعكس بـ HA).
+1. `pip install -r atem\requirements.txt`
+2. في `windows\config.bat` أضف السطر: `set ATEM_HOST=<IP الـ ATEM>`
+3. تشغيل يدوي: `windows\run_atem.bat`. تلقائي عند الدخول: `powershell -ExecutionPolicy Bypass -File install_atem_task.ps1`
+4. السجل: `windows\atem-bridge.log`. اختبار بدون جهاز: `python atem\test_atem.py`
+
+لم يُختبر على جهاز ATEM حقيقي (الاختبار على جهاز وهمي). ميكسر الصوت وSuper Source غير مضافين بعد.

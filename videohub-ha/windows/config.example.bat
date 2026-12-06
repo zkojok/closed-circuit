@@ -6,3 +6,5 @@ set MQTT_USER=mqttuser
 set MQTT_PASSWORD=PUT_PASSWORD_HERE
 rem Outputs to expose in Home Assistant (1-based). Leave empty for all 40.
 set VIDEOHUB_OUTPUTS=
+rem ATEM switcher IP (used by run_atem.bat)
+set ATEM_HOST=192.168.0.X

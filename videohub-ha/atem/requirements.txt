@@ -1,0 +1,2 @@
+PyATEMMax
+paho-mqtt>=1.6

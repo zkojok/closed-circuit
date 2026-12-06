@@ -1,0 +1,220 @@
+"""Blackmagic ATEM <-> Home Assistant bridge (MQTT discovery).
+
+Entities per M/E: Program select, Preview select, CUT + AUTO buttons.
+Per DSK: On Air switch + AUTO button. One button per used macro.
+Needs: pip install PyATEMMax paho-mqtt
+"""
+import argparse, json, logging, os, re, threading, time
+
+log = logging.getLogger("atem")
+STATUS = "atem/status"
+
+
+class AtemIO:
+    """Thin adapter over PyATEMMax so the bridge logic can be tested with a fake."""
+    def __init__(self, host):
+        import PyATEMMax
+        self.sw = PyATEMMax.ATEMMax()
+        self.host = host
+        self.A = PyATEMMax
+
+    def connect(self):
+        self.sw.connect(self.host)
+        self.sw.waitForConnection(infinite=True)
+
+    @property
+    def connected(self): return bool(self.sw.connected)
+    @property
+    def model(self): return str(self.sw.atemModel or "ATEM")
+    def num_mes(self): return int(self.sw.topology.mEs or 1)
+    def num_dsks(self): return int(self.sw.topology.downstreamKeyers or 0)
+
+    def sources(self):
+        out = []
+        consts = [v for v in vars(type(self.sw.atem.videoSources)).values()
+                  if isinstance(v, self.A.ATEMConstant)]
+        for c in consts:
+            try:
+                name = self.sw.inputProperties[c].longName
+            except Exception:
+                continue
+            if name:
+                out.append((int(c.value), str(name)))
+        return out
+
+    def macros(self):
+        out = []
+        for i in range(100):
+            try:
+                p = self.sw.macro.properties[i]
+            except Exception:
+                break
+            if p.isUsed:
+                out.append((i, str(p.name)))
+        return out
+
+    def program(self, me): return self.sw.programInput[me].videoSource.value
+    def preview(self, me): return self.sw.previewInput[me].videoSource.value
+    def set_program(self, me, src): self.sw.setProgramInputVideoSource(me, src)
+    def set_preview(self, me, src): self.sw.setPreviewInputVideoSource(me, src)
+    def cut(self, me): self.sw.execCutME(me)
+    def auto(self, me): self.sw.execAutoME(me)
+    def dsk_on_air(self, k): return bool(self.sw.downstreamKeyer[k].onAir)
+    def set_dsk_on_air(self, k, v): self.sw.setDownstreamKeyerOnAir(k, bool(v))
+    def dsk_auto(self, k): self.sw.execDownstreamKeyerAutoKeyer(k)
+    def run_macro(self, i): self.sw.setMacroAction(i, self.sw.atem.macroActions.runMacro)
+
+
+def slug(s):
+    return re.sub(r"[^a-z0-9]+", "_", s.lower()).strip("_")
+
+
+class Bridge:
+    def __init__(self, io, client, prefix="homeassistant"):
+        self.io, self.c, self.disc = io, client, prefix
+        self.sig = None
+        self.last = {}
+        self.labels = {}   # source id -> unique label
+
+    def pub(self, t, p, retain=True):
+        self.c.publish(t, p, retain=retain)
+
+    def build_labels(self):
+        seen, out = {}, {}
+        for sid, name in sorted(self.io.sources()):
+            lab = name
+            if lab in seen:
+                lab = f"{name} ({sid})"
+            seen[lab] = sid
+            out[sid] = lab
+        self.labels = out
+
+    def discovery(self):
+        io = self.io
+        dev = {"identifiers": ["atem"], "name": io.model, "manufacturer": "Blackmagic Design", "model": io.model}
+        base = {"availability_topic": STATUS, "device": dev}
+        opts = list(self.labels.values())
+        for me in range(io.num_mes()):
+            n = me + 1
+            for kind, icon in (("program", "mdi:video"), ("preview", "mdi:eye")):
+                self.pub(f"{self.disc}/select/atem/me{n}_{kind}/config", json.dumps({
+                    **base, "name": f"ME{n} {kind.title()}", "unique_id": f"atem_me{n}_{kind}",
+                    "options": opts, "icon": icon, "state_topic": f"atem/me/{n}/{kind}/state",
+                    "command_topic": f"atem/me/{n}/{kind}/set"}))
+            for act in ("cut", "auto"):
+                self.pub(f"{self.disc}/button/atem/me{n}_{act}/config", json.dumps({
+                    **base, "name": f"ME{n} {act.upper()}", "unique_id": f"atem_me{n}_{act}",
+                    "command_topic": f"atem/me/{n}/{act}/set", "payload_press": "PRESS"}))
+        for k in range(io.num_dsks()):
+            n = k + 1
+            self.pub(f"{self.disc}/switch/atem/dsk{n}_onair/config", json.dumps({
+                **base, "name": f"DSK{n} On Air", "unique_id": f"atem_dsk{n}_onair",
+                "state_topic": f"atem/dsk/{n}/onair/state", "command_topic": f"atem/dsk/{n}/onair/set",
+                "payload_on": "ON", "payload_off": "OFF", "icon": "mdi:layers"}))
+            self.pub(f"{self.disc}/button/atem/dsk{n}_auto/config", json.dumps({
+                **base, "name": f"DSK{n} AUTO", "unique_id": f"atem_dsk{n}_auto",
+                "command_topic": f"atem/dsk/{n}/auto/set", "payload_press": "PRESS"}))
+        for i, name in io.macros():
+            self.pub(f"{self.disc}/button/atem/macro{i + 1}/config", json.dumps({
+                **base, "name": f"Macro {i + 1} {name}", "unique_id": f"atem_macro{i + 1}",
+                "command_topic": f"atem/macro/{i + 1}/run", "payload_press": "PRESS",
+                "icon": "mdi:play-box"}))
+
+    def poll(self):
+        """Publish discovery when sources/macros change, then publish changed state."""
+        io = self.io
+        self.build_labels()
+        sig = (tuple(self.labels.items()), tuple(io.macros()), io.num_mes(), io.num_dsks())
+        if sig != self.sig:
+            self.sig = sig
+            self.discovery()
+            self.last = {}
+            log.info("discovery published: %d MEs, %d sources, %d macros", io.num_mes(), len(self.labels), len(io.macros()))
+        state = {}
+        for me in range(io.num_mes()):
+            for kind, fn in (("program", io.program), ("preview", io.preview)):
+                v = fn(me)
+                if v in self.labels:
+                    state[f"atem/me/{me + 1}/{kind}/state"] = self.labels[v]
+        for k in range(io.num_dsks()):
+            state[f"atem/dsk/{k + 1}/onair/state"] = "ON" if io.dsk_on_air(k) else "OFF"
+        for t, v in state.items():
+            if self.last.get(t) != v:
+                self.last[t] = v
+                self.pub(t, v)
+
+    def handle(self, topic, payload):
+        io = self.io
+        payload = payload.strip() if isinstance(payload, str) else payload.decode().strip()
+        m = re.fullmatch(r"atem/me/(\d+)/(program|preview|cut|auto)/set", topic)
+        if m:
+            me, kind = int(m.group(1)) - 1, m.group(2)
+            if kind == "cut": io.cut(me)
+            elif kind == "auto": io.auto(me)
+            else:
+                src = next((s for s, l in self.labels.items() if l == payload), None)
+                if src is None:
+                    log.warning("unknown source %r", payload); return
+                (io.set_program if kind == "program" else io.set_preview)(me, src)
+            return
+        m = re.fullmatch(r"atem/dsk/(\d+)/(onair|auto)/set", topic)
+        if m:
+            k = int(m.group(1)) - 1
+            if m.group(2) == "auto": io.dsk_auto(k)
+            else: io.set_dsk_on_air(k, payload.upper() == "ON")
+            return
+        m = re.fullmatch(r"atem/macro/(\d+)/run", topic)
+        if m:
+            io.run_macro(int(m.group(1)) - 1)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--atem", default=os.environ.get("ATEM_HOST"))
+    ap.add_argument("--mqtt-host", default=os.environ.get("MQTT_HOST", "localhost"))
+    ap.add_argument("--mqtt-port", type=int, default=int(os.environ.get("MQTT_PORT", "1883")))
+    ap.add_argument("--mqtt-user", default=os.environ.get("MQTT_USER"))
+    ap.add_argument("--mqtt-password", default=os.environ.get("MQTT_PASSWORD"))
+    a = ap.parse_args()
+    if not a.atem:
+        raise SystemExit("Set ATEM_HOST or --atem <ip>")
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    import paho.mqtt.client as mqtt
+    try:
+        c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="atem-bridge")
+    except AttributeError:
+        c = mqtt.Client(client_id="atem-bridge")
+    if a.mqtt_user:
+        c.username_pw_set(a.mqtt_user, a.mqtt_password)
+    c.will_set(STATUS, "offline", retain=True)
+    io = AtemIO(a.atem)
+    br = Bridge(io, c)
+
+    def on_connect(cl, userdata, flags, rc, *_):
+        failed = rc.is_failure if hasattr(rc, "is_failure") else rc != 0
+        if failed:
+            log.error("MQTT broker refused the connection: %s", rc); return
+        log.info("MQTT connected")
+        cl.subscribe("atem/#")
+    def on_message(cl, userdata, msg):
+        try:
+            br.handle(msg.topic, msg.payload)
+        except Exception as e:
+            log.error("command failed: %s", e)
+    c.on_connect, c.on_message = on_connect, on_message
+    c.connect(a.mqtt_host, a.mqtt_port, 60)
+    c.loop_start()
+    log.info("connecting to ATEM %s ...", a.atem)
+    io.connect()
+    log.info("ATEM connected: %s", io.model)
+    c.publish(STATUS, "online", retain=True)
+    while True:
+        if not io.connected:
+            c.publish(STATUS, "offline", retain=True); log.warning("ATEM disconnected"); br.sig = None
+            io.connect(); c.publish(STATUS, "online", retain=True)
+        br.poll()
+        time.sleep(0.3)
+
+
+if __name__ == "__main__":
+    main()
