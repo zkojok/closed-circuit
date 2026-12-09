@@ -28,19 +28,43 @@
     '2160p50': { v: 28000, label: '4K 2160p50' },
     '2160p60': { v: 30000, label: '4K 2160p60' }
   };
+  var WID = { 480: 720, 576: 720, 720: 1280, 1080: 1920, 1440: 2560, 2160: 3840 };
+  Object.keys(FMT).forEach(function (k) {
+    var m = /^(\d+)([pi])(\d+)$/.exec(k), f = FMT[k];
+    f.h = +m[1]; f.prog = m[2] === 'p'; f.fps = +m[3] / (f.prog ? 1 : 2); f.w = WID[f.h];
+    f.u = f.w * f.h * f.fps * 20 / 1e6;                          // uncompressed 4:2:2 10-bit, Mbps
+    f.sdi = f.h <= 576 ? 270 : f.h <= 1080 ? (f.prog && +m[3] >= 50 ? 2970 : 1485) : f.h <= 1440 ? 2970 : (+m[3] >= 50 ? 11880 : 5940);   // SDI line rate, Mbps
+  });
+  var CODEC = { mpeg2: [1.8, 'MPEG-2'], h264: [1, 'H.264'], hevc: [0.6, 'HEVC'], av1: [0.5, 'AV1'], vvc: [0.4, 'VVC'] };
   // t: http = cacheable by a CDN, p2p = one unicast copy per receiver, mc = multicast on a LAN (one copy for all)
   var P = {
+    // Internet streaming
     rtmp: { n: 'RTMP / RTMPS', t: 'p2p', o: 0.08, lat: '2 – 5 s' },
     rtsp: { n: 'RTSP (RTP)', t: 'p2p', o: 0.06, lat: '0.3 – 2 s' },
-    srt: { n: 'SRT', t: 'p2p', o: 0.15, lat: '0.3 – 2 s' },
-    rist: { n: 'RIST', t: 'p2p', o: 0.12, lat: '0.2 – 2 s' },
     hls: { n: 'HLS', t: 'http', o: 0.10, lat: '8 – 30 s' },
     llhls: { n: 'LL-HLS', t: 'http', o: 0.10, lat: '2 – 5 s' },
-    dash: { n: 'MPEG-DASH', t: 'http', o: 0.10, lat: '6 – 30 s' },
+    dash: { n: 'MPEG-DASH (CMAF)', t: 'http', o: 0.10, lat: '6 – 30 s' },
     webrtc: { n: 'WebRTC (WHIP / WHEP)', t: 'p2p', o: 0.12, lat: '< 0.5 s' },
-    udp: { n: 'MPEG-TS over UDP / multicast', t: 'mc', o: 0.08, lat: '< 0.3 s' },
-    ndihb: { n: 'NDI (High Bandwidth)', t: 'p2p', o: 0.05, lat: '< 0.1 s', ndi: 12 },
-    ndihx: { n: 'NDI HX3', t: 'p2p', o: 0.05, lat: '0.1 – 0.3 s', ndi: 8 }
+    // Contribution / transport over IP
+    srt: { n: 'SRT', t: 'p2p', o: 0.15, lat: '0.3 – 2 s' },
+    rist: { n: 'RIST', t: 'p2p', o: 0.12, lat: '0.2 – 2 s' },
+    zixi: { n: 'Zixi (proprietary)', t: 'p2p', o: 0.12, lat: '0.1 – 2 s' },
+    rtpfec: { n: 'RTP + FEC (SMPTE 2022-1)', t: 'p2p', o: 0.10, lat: '< 0.5 s' },
+    udp: { n: 'MPEG-TS over UDP / IPTV multicast', t: 'mc', o: 0.08, lat: '< 0.3 s' },
+    st20222: { n: 'SMPTE ST 2022-2 (TS over IP)', t: 'mc', o: 0.08, lat: '< 0.3 s' },
+    // Studio / production
+    ndihb: { n: 'NDI (High Bandwidth)', t: 'p2p', o: 0.05, lat: '< 0.1 s', k: 'ndi', m: 12, lan: 1 },
+    ndihx: { n: 'NDI HX3', t: 'p2p', o: 0.05, lat: '0.1 – 0.3 s', k: 'ndi', m: 8, lan: 1 },
+    xs: { n: 'JPEG XS (ST 2110-22)', t: 'p2p', o: 0.05, lat: '< 1 frame', k: 'xs' },
+    st2110: { n: 'SMPTE ST 2110 (uncompressed)', t: 'mc', o: 0.05, lat: '< 1 frame', k: 'raw', lan: 1 },
+    st20226: { n: 'SMPTE ST 2022-6 (SDI over IP)', t: 'mc', o: 0.10, lat: '< 1 frame', k: 'sdi', lan: 1 },
+    sdi: { n: 'SDI (coax / fibre)', t: 'mc', o: 0, lat: '0 (none)', k: 'sdi', lan: 1 },
+    asi: { n: 'DVB-ASI', t: 'mc', o: 0.03, lat: '< 0.1 s', lan: 1 },
+    // Broadcast to the public (one transmission, unlimited receivers)
+    dvbs2: { n: 'DVB-S2 / S2X (satellite)', t: 'bc', o: 0.05, lat: '0.5 – 1 s + encoder' },
+    dvbt2: { n: 'DVB-T2 (terrestrial)', t: 'bc', o: 0.05, lat: '1 – 3 s' },
+    dvbc: { n: 'DVB-C (cable)', t: 'bc', o: 0.05, lat: '1 – 3 s' },
+    atsc3: { n: 'ATSC 3.0', t: 'bc', o: 0.05, lat: '2 – 5 s' }
   };
   var AUDIO = 128;                                   // kbps AAC
   var LADDER = [1, 0.58, 0.25, 0.13];                // 1080 / 720 / 480 / 360 relative to the top rendition
@@ -97,7 +121,7 @@
     '<div class="sp-in st-in">' +
     sel('st-p', T.proto, Object.keys(P).map(function (k) { return [k, P[k].n]; }), 'rtmp') +
     sel('st-f', T.fmt, Object.keys(FMT).map(function (k) { return [k, FMT[k].label]; }), '1080p30') +
-    sel('st-c', T.codec, [['h264', 'H.264'], ['hevc', 'HEVC (H.265)']], 'h264') +
+    sel('st-c', T.codec, Object.keys(CODEC).map(function (k) { return [k, CODEC[k][1]]; }), 'h264') +
     num('st-d', T.dest, 1, 20) + num('st-v', T.view, 100, 1000000) +
     sel('st-w', T.where, [['net', T.wInt], ['lan', T.wLan]], 'net') +
     sel('st-m', T.deliv, [['dir', T.dDir], ['cdn', T.dCdn]], 'dir') +
@@ -116,52 +140,62 @@
   function track() { if (!used && typeof gtag === 'function') { used = true; gtag('event', 'stream_calc_used', { page: location.pathname }); } }
 
   function calc() {
-    var p = $('st-p').value, f = FMT[$('st-f').value], hevc = $('st-c').value === 'hevc';
+    var p = $('st-p').value, f = FMT[$('st-f').value], cod = CODEC[$('st-c').value];
     var dest = Math.max(1, nv('st-d', 20)), view = nv('st-v', 1000000), up = nv('st-u', 100000), rtt = nv('st-r', 1000);
     var net = $('st-w').value === 'net', cdn = $('st-m').value === 'cdn', abr = $('st-a').value === 'on';
     // RTMP / SRT carry one quality; ABR only makes sense for HLS
-    var http = P[p].t === 'http', mc = P[p].t === 'mc', ndi = !!P[p].ndi;
+    var http = P[p].t === 'http', bc = P[p].t === 'bc', mc = P[p].t === 'mc' || bc;
+    var lanProto = !!P[p].lan;
+    if (lanProto) { $('st-w').value = 'lan'; net = false; }
+    if (lanProto || bc) { $('st-m').value = 'dir'; cdn = false; }
+    $('st-w').disabled = lanProto || bc; $('st-m').disabled = lanProto || bc;
     if (!http) { $('st-a').value = 'off'; abr = false; }
     $('st-a').disabled = !http;
     // RTMP and SRT cannot be played in a browser: a CDN/platform converts them to HLS for the audience
     var ov = P[p].o;
-    var topKbps = ndi ? f.v * P[p].ndi * (1 + ov) : (f.v * (hevc ? 0.6 : 1) + AUDIO) * (1 + ov);        // one rendition on the wire
+    var kd = P[p].k, topKbps;
+    $('st-c').disabled = !!kd;
+    if (kd === 'ndi') topKbps = f.v * P[p].m * (1 + ov);
+    else if (kd === 'raw') topKbps = f.u * 1000 * (1 + ov);
+    else if (kd === 'xs') topKbps = f.u / 10 * 1000 * (1 + ov);
+    else if (kd === 'sdi') topKbps = f.sdi * 1000 * (1 + ov);
+    else topKbps = (f.v * cod[0] + AUDIO) * (1 + ov);                 // one rendition on the wire
     var ladderSum = LADDER.reduce(function (a, b) { return a + b; }, 0);
     var oneStream = mb(topKbps);                                      // Mbps, top quality
 
     // Traffic model
     var perViewer = oneStream * (http && abr ? AVG_ABR : 1);   // what one viewer pulls
-    var viewers = (mc && !net) ? oneStream : view * perViewer;        // multicast: one copy serves every receiver                                   // total audience traffic
+    var viewers = (bc || (mc && !net)) ? oneStream : view * perViewer;        // multicast: one copy serves every receiver                                   // total audience traffic
     var gbh = viewers * 3600 / 8000;
     var ingest = http ? oneStream * (abr ? ladderSum : 1) : mc ? oneStream : oneStream * dest;   // studio -> CDN / platform
-    var lanOnly = !net;
-    var upload = lanOnly ? 0 : cdn ? ingest : viewers;                // what leaves the building
+    var lanOnly = !net && !bc;
+    var upload = bc ? oneStream : lanOnly ? 0 : cdn ? ingest : viewers;                // what leaves the building
     var need = upload * 1.3;
 
     var maxDirect = Math.floor(up / 1.3 / perViewer);
-    var maxLan = mc ? Infinity : Math.floor(1000 * 0.9 / perViewer);
+    var maxLan = P[p].t === 'mc' ? Infinity : Math.floor(1000 * 0.9 / perViewer);
 
     // Delay
     var lat = P[p].lat;
     var srtMin = Math.round(Math.max(120, 4 * rtt));
 
     var r = {};
-    r.s1 = [T.r1, fx(oneStream) + ' Mbps', (http && abr ? '× ' + fx(ladderSum) + ' = ' + fx(oneStream * ladderSum) + ' Mbps · ' : '') + f.label + ' ' + (hevc ? 'HEVC' : 'H.264') + ' · +' + Math.round(ov * 100) + '% ' + (EN ? 'overhead' : 'overhead')];
-    r.s2 = [T.r2, lanOnly ? '0 Mbps' : bw(upload), lanOnly ? (EN ? 'stays inside the building' : 'بيضل داخل المبنى') : (cdn ? T.ingest + (dest > 1 && p !== 'hls' ? ' · ' + dest + ' × ' + fx(oneStream) : '') : T.total) + ' · ' + T.needLine + ': ' + bw(need)];
-    r.s3 = [T.r3, bw(viewers), view.toLocaleString('en') + ' × ' + fx(perViewer) + ' Mbps ' + T.perViewer + (cdn && net ? ' · ' + T.cdnOut : '')];
-    r.s4 = [T.r4, cdn && net ? '∞' : (lanOnly ? (mc ? '∞' : maxLan.toLocaleString('en')) : maxDirect.toLocaleString('en')), cdn && net ? (EN ? 'limited by the CDN plan, not your line' : 'بيتحدد بباقة الـ CDN، مش بخطك') : lanOnly ? T.maxLan : T.maxDirect];
+    r.s1 = [T.r1, fx(oneStream) + ' Mbps', (http && abr ? '× ' + fx(ladderSum) + ' = ' + fx(oneStream * ladderSum) + ' Mbps · ' : '') + f.label + ' ' + (kd ? '' : cod[1]) + ' · +' + Math.round(ov * 100) + '% ' + (EN ? 'overhead' : 'overhead')];
+    r.s2 = [T.r2, lanOnly ? '0 Mbps' : bw(upload), bc ? (EN ? 'one transmission to the uplink / modulator' : 'إرسال واحد للـ uplink / المودولاتور') : lanOnly ? (EN ? 'stays inside the building' : 'بيضل داخل المبنى') : (cdn ? T.ingest + (dest > 1 && p !== 'hls' ? ' · ' + dest + ' × ' + fx(oneStream) : '') : T.total) + ' · ' + T.needLine + ': ' + bw(need)];
+    r.s3 = [T.r3, bw(viewers), p === 'sdi' ? (EN ? 'one cable per destination, via distribution amplifiers' : 'كابل لكل وجهة، عبر مضخّمات توزيع') : bc || (mc && !net) ? (EN ? 'one copy for all receivers' : 'نسخة وحدة لكل المستقبلين') : view.toLocaleString('en') + ' × ' + fx(perViewer) + ' Mbps ' + T.perViewer + (cdn && net ? ' · ' + T.cdnOut : '')];
+    r.s4 = [T.r4, bc || (cdn && net) ? '∞' : (lanOnly ? (P[p].t === 'mc' ? '∞' : maxLan.toLocaleString('en')) : maxDirect.toLocaleString('en')), bc ? (EN ? 'unlimited receivers: one broadcast serves everyone' : 'مستقبلين بلا حدود: بث واحد بيخدم الكل') : cdn && net ? (EN ? 'limited by the CDN plan, not your line' : 'بيتحدد بباقة الـ CDN، مش بخطك') : lanOnly ? (P[p].t === 'mc' ? (EN ? 'one copy serves every receiver' : 'نسخة وحدة بتخدم كل المستقبلين') : T.maxLan) : T.maxDirect];
     r.s5 = [T.r5, fx(gbh) + ' GB', cdn ? T.gbh : (EN ? 'total data delivered' : 'إجمالي الداتا الموزّعة')];
     r.s6 = [T.r6, lat, (p === 'srt' || p === 'rist') ? (EN ? 'latency setting' : 'إعداد latency') + ': ' + srtMin + ' ms ' + T.min : p === 'hls' ? (EN ? 'LL-HLS: 2 – 5 s' : 'LL-HLS: 2 – 5 ث') : p === 'rtmp' ? (EN ? 'ingest only' : 'للإدخال فقط') : ''];
     Object.keys(r).forEach(function (k) { $(k + '-l').textContent = r[k][0]; $(k).textContent = r[k][1]; $(k + '-n').textContent = r[k][2]; });
 
     // Warning when a direct audience does not fit the line
     var w = '';
-    if (net && need > up) w = T.over(up, bw(need));
+    if (net && !bc && need > up) w = T.over(up, bw(need));
     $('st-warn').style.display = w ? 'block' : 'none'; $('st-warn').textContent = w;
 
     $('st-arch').innerHTML = '<b>' + T.arch + ':</b> ' + arch(p, view, net, cdn, abr);
 
-    var text = T.msg + T.proto + ': ' + p.toUpperCase() + ' | ' + T.fmt + ': ' + f.label + ' ' + (hevc ? 'HEVC' : 'H.264') + '\n' +
+    var text = T.msg + T.proto + ': ' + p.toUpperCase() + ' | ' + T.fmt + ': ' + f.label + ' ' + (kd ? '' : cod[1]) + '\n' +
       T.view + ': ' + view + ' (' + (net ? T.wInt : T.wLan) + ') | ' + T.deliv + ': ' + (cdn ? T.dCdn : T.dDir) + '\n' +
       Object.keys(r).map(function (k) { return r[k][0] + ': ' + r[k][1] + ' (' + r[k][2] + ')'; }).join('\n');
     $('st-wa').href = 'https://wa.me/' + WA + '?text=' + encodeURIComponent(text);
@@ -172,12 +206,30 @@
   function arch(p, v, net, cdn, abr) {
     var big = v > 500, mid = v > 50, ty = P[p].t, t = [];
     var L = function (en, ar) { t.push(EN ? en : ar); };
-    if (p === 'ndihb' || p === 'ndihx') {
-      L('NDI is a LAN protocol: use 1G for HX and 10G for High Bandwidth, managed switches with IGMP snooping and a dedicated VLAN. For the internet, convert with an NDI Bridge or send SRT/HLS instead.',
-        'الـ NDI بروتوكول شبكة محلية: 1G لـ HX و10G لـ High Bandwidth، وswitches managed مع IGMP snooping وVLAN مخصّص. للإنترنت حوّله بـ NDI Bridge أو ابعت SRT/HLS.');
-      if (net) L('Over the internet NDI is not practical: the numbers above are only for reference.', 'عالإنترنت الـ NDI مش عملي: الأرقام فوق للمرجعية بس.');
+    var X = {
+      ndihb: ['NDI is a LAN protocol: High Bandwidth needs 10G, managed switches with IGMP snooping and a dedicated VLAN. For the internet convert with an NDI Bridge or send SRT/HLS.', 'الـ NDI للشبكة المحلية: الـ High Bandwidth بدّو 10G وswitches managed مع IGMP snooping وVLAN مخصّص. للإنترنت حوّله بـ NDI Bridge أو ابعت SRT/HLS.'],
+      ndihx: ['NDI HX3 is lighter and runs on 1G, but it is still a LAN protocol: use managed switches, IGMP snooping and a dedicated VLAN. For the internet use SRT or HLS.', 'الـ NDI HX3 أخف وبيمشي على 1G، بس لسا بروتوكول شبكة محلية: switches managed وIGMP snooping وVLAN مخصّص. للإنترنت استعمل SRT أو HLS.'],
+      st2110: ['ST 2110 sends uncompressed video as separate streams: 25G/100G switch ports, PTP (ST 2059) for timing, and a red/blue pair with ST 2022-7 seamless protection. Multicast with IGMP/NMOS control. Studio and campus only.', 'الـ ST 2110 بيبعت الفيديو بلا ضغط كستريمات منفصلة: منافذ 25G/100G، وPTP (ST 2059) للتوقيت، وشبكتين حمرا/زرقا مع حماية ST 2022-7. Multicast مع IGMP وتحكم NMOS. للاستوديو والمبنى بس.'],
+      st20226: ['ST 2022-6 wraps the whole SDI signal in IP (nominal SDI rate, audio and VANC included). It is the older IP step before ST 2110: 10G/25G ports, red/blue paths. Use it to move SDI over IP links.', 'الـ ST 2022-6 بيغلّف إشارة الـ SDI كاملة بـ IP (بسرعة الـ SDI الاسمية مع الصوت والـ VANC). هو الخطوة الأقدم قبل ST 2110: منافذ 10G/25G ومسارين حمرا/زرقا. استعمله لنقل SDI عبر وصلات IP.'],
+      sdi: ['SDI needs one coax or fibre run per signal, through a router and distribution amplifiers. Typical reach: 3G-SDI about 100 m, 12G-SDI about 70 m on coax; fibre for longer.', 'الـ SDI بدّو كابل coax أو فايبر لكل إشارة، عبر راوتر ومضخّمات توزيع. المدى المعتاد: 3G-SDI حوالي 100 م و12G-SDI حوالي 70 م على coax؛ والفايبر للمسافات الأطول.'],
+      asi: ['DVB-ASI carries one transport stream per 270 Mbps link (payload up to about 213 Mbps) over coax/fibre. Typical between encoder, multiplexer and modulator or uplink in the headend.', 'الـ DVB-ASI بيحمل transport stream واحد على وصلة 270 Mbps (الـ payload لحد حوالي 213 Mbps) عبر coax/فايبر. معتاد بين الـ encoder والـ multiplexer والمودولاتور أو الـ uplink بالـ headend.'],
+      dvbs2: ['DVB-S2/S2X: one uplink to the satellite serves every dish in the footprint. Size the stream against the transponder capacity (see the Link Budget calculator below) and add a statmux if you share a transponder.', 'الـ DVB-S2/S2X: uplink واحد للقمر بيخدم كل صحن بالتغطية. قارن حجم الستريم مع سعة الـ transponder (شوف حاسبة Link Budget تحت) وضيف statmux إذا بتشارك transponder.'],
+      dvbt2: ['DVB-T2: the multiplex has a fixed capacity (about 20 – 40 Mbps per 8 MHz channel depending on modulation and FEC). The broadcaster needs a multiplexer, modulator, transmitter and a licensed frequency.', 'الـ DVB-T2: الـ multiplex له سعة ثابتة (حوالي 20 – 40 Mbps للقناة 8 MHz حسب الـ modulation والـ FEC). بدّك multiplexer ومودولاتور وجهاز إرسال وتردد مرخّص.'],
+      dvbc: ['DVB-C: the cable network carries multiplexes of about 38 – 50 Mbps per 8 MHz channel (QAM-256). The operator needs a headend with encoders, multiplexers and QAM modulators.', 'الـ DVB-C: شبكة الكيبل بتحمل multiplexes حوالي 38 – 50 Mbps للقناة 8 MHz (QAM-256). المشغّل بيحتاج headend فيه encoders وmultiplexers ومودولاتورات QAM.'],
+      atsc3: ['ATSC 3.0 (NextGen TV) carries IP content over a broadcast channel with about 25 – 35 Mbps of capacity per 6 MHz. It supports HEVC and 4K, and needs a scheduler/gateway and exciter at the transmitter.', 'الـ ATSC 3.0 (NextGen TV) بيحمل محتوى IP عبر قناة بث بسعة حوالي 25 – 35 Mbps لكل 6 MHz. بيدعم HEVC و4K، وبيحتاج scheduler/gateway وexciter عالمرسل.']
+    };
+    if (X[p]) {
+      L(X[p][0], X[p][1]);
+      if (net && P[p].lan) L('Not practical over the public internet: the numbers above are only for reference.', 'مش عملي عالإنترنت العام: الأرقام فوق للمرجعية بس.');
       return t.join(' ');
     }
+    if (p === 'xs') {
+      L('JPEG XS is visually lossless at about 10:1 with almost no delay. Use it between sites over dedicated 1G/10G fibre or managed WAN (remote production, ST 2110-22), not the public internet.', 'الـ JPEG XS بجودة بلا فقدان مرئي بضغط حوالي 10:1 وتأخير شبه معدوم. استعمله بين المواقع على فايبر مخصّص 1G/10G أو WAN مُدار (إنتاج عن بُعد، ST 2110-22)، مش عالإنترنت العام.');
+      return t.join(' ');
+    }
+    if (p === 'zixi') L('Zixi is a proprietary reliable-transport protocol widely used for broadcast contribution (loss recovery, bonding, hitless failover). Needs Zixi software or appliances at both ends and a licence.', 'الـ Zixi بروتوكول نقل موثوق مملوك لشركة، منتشر بوصلات الإرسال التلفزيونية (استرجاع الحزم، دمج الوصلات، تبديل بلا انقطاع). بدّو برنامج أو أجهزة Zixi عالطرفين ورخصة.');
+    if (p === 'rtpfec') L('RTP with SMPTE 2022-1 FEC repairs small packet losses without retransmission. Fine on managed, low-loss links; SRT or RIST cope better with an unmanaged internet.', 'الـ RTP مع FEC حسب SMPTE 2022-1 بيصلّح خسارة الحزم الصغيرة بدون إعادة إرسال. منيح عالوصلات المُدارة وقليلة الخسارة؛ الـ SRT والـ RIST بيتحمّلوا الإنترنت العادي أحسن.');
+    if (p === 'st20222') L('ST 2022-2 sends a constant-bitrate MPEG-TS in RTP over IP, usually multicast, between encoders, multiplexers and modulators in the headend.', 'الـ ST 2022-2 بيبعت MPEG-TS بـ bitrate ثابت داخل RTP عبر IP، غالباً multicast، بين الـ encoders والـ multiplexers والمودولاتورات بالـ headend.');
     if (p === 'udp') {
       L('MPEG-TS over UDP works well with multicast on a LAN: one copy serves every screen, so traffic does not grow with viewers. It does not cross the internet; use SRT/RIST for that.',
         'الـ MPEG-TS عبر UDP بيمشي منيح مع multicast عالـ LAN: نسخة وحدة بتخدم كل الشاشات، فالحركة ما بتكبر بعدد المشاهدين. ما بيعبر الإنترنت؛ استعمل SRT/RIST لهيك.');
