@@ -74,6 +74,7 @@
     proto: 'Protocol', fmt: 'Video format', codec: 'Codec', dest: 'Destinations / receivers', view: 'Viewers',
     where: 'Audience', wInt: 'Over the internet', wLan: 'Local network (LAN)', deliv: 'Delivery', dDir: 'Direct from my server', dCdn: 'Via CDN / platform',
     abr: 'Quality ladder (ABR)', abrOn: 'Yes (1080/720/480/360)', abrOff: 'No, single quality',
+    brate: 'Bitrate per stream (Mbps)', brAuto: 'Auto',
     up: 'My internet upload (Mbps)', rtt: 'Round-trip time (ms)', margin: 'Safety margin 30%',
     r1: 'One stream', r2: 'Studio upload', r3: 'Viewer traffic', r4: 'Max viewers', r5: 'Data per hour', r6: 'Typical delay',
     perViewer: 'per viewer', ingest: 'to the platform / server', total: 'from the serving point', needLine: 'line needed with margin',
@@ -89,6 +90,7 @@
     proto: 'البروتوكول', fmt: 'صيغة الصورة', codec: 'الكودك', dest: 'عدد الوجهات / المستقبلين', view: 'عدد المشاهدين',
     where: 'الجمهور', wInt: 'عبر الإنترنت', wLan: 'شبكة محلية (LAN)', deliv: 'طريقة التوزيع', dDir: 'مباشرة من السيرفر تبعي', dCdn: 'عبر CDN / منصة',
     abr: 'سلّم الجودات (ABR)', abrOn: 'نعم (1080/720/480/360)', abrOff: 'لا، جودة وحدة',
+    brate: 'البت ريت لكل ستريم (Mbps)', brAuto: 'تلقائي',
     up: 'سرعة الـ upload عندي (Mbps)', rtt: 'زمن الرحلة RTT (ms)', margin: 'هامش أمان 30%',
     r1: 'ستريم واحد', r2: 'Upload الاستوديو', r3: 'حركة المشاهدين', r4: 'أقصى عدد مشاهدين', r5: 'داتا بالساعة', r6: 'التأخير المعتاد',
     perViewer: 'لكل مشاهد', ingest: 'للمنصة / السيرفر', total: 'من نقطة التوزيع', needLine: 'خط مطلوب مع الهامش',
@@ -126,6 +128,7 @@
     sel('st-w', T.where, [['net', T.wInt], ['lan', T.wLan]], 'net') +
     sel('st-m', T.deliv, [['dir', T.dDir], ['cdn', T.dCdn]], 'dir') +
     sel('st-a', T.abr, [['off', T.abrOff], ['on', T.abrOn]], 'off') +
+    '<label><span>' + T.brate + '</span><input type="number" id="st-b" min="0" max="2000" step="0.1" placeholder="' + T.brAuto + '"></label>' +
     num('st-u', T.up, 100, 100000) + num('st-r', T.rtt, 50, 1000) +
     '</div>' +
     '<div class="sp-res st-res">' +
@@ -160,6 +163,9 @@
     else if (kd === 'xs') topKbps = f.u / 10 * 1000 * (1 + ov);
     else if (kd === 'sdi') topKbps = f.sdi * 1000 * (1 + ov);
     else topKbps = (f.v * cod[0] + AUDIO) * (1 + ov);                 // one rendition on the wire
+    $('st-b').placeholder = T.brAuto + ' (' + fx(topKbps / 1000 / (1 + ov)) + ')';
+    var manual = nv('st-b', 2000);
+    if (manual > 0) topKbps = (manual * 1000 + (kd ? 0 : AUDIO)) * (1 + ov);   // your own bitrate replaces the estimate
     var ladderSum = LADDER.reduce(function (a, b) { return a + b; }, 0);
     var oneStream = mb(topKbps);                                      // Mbps, top quality
 
