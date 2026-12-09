@@ -40,7 +40,7 @@
     r_enc: 'Encoders', r_stm: 'Streaming', r_upl: 'Uplink',
     auto: 'Auto', selRouter: 'Router size', selMix: 'Mixer inputs', selMe: 'M/E rows', selMv: 'Multiviewer screens',
     short: function (what, need) { return 'Your choice for ' + what + ' is smaller than the estimated need (' + need + '). Some sources will not fit.'; },
-    pdf: 'Save / print as PDF', mail: 'Email me this plan', mailSub: 'Studio plan',
+    pdf: 'Save / print as PDF', mail: 'Email me this plan', mailSub: 'Studio plan', toStm: 'Size the streaming bandwidth →',
     perNet: 'per network (red + blue)', coax: 'coax runs',
     ptp: 'PTP grandmaster ×2 (SMPTE ST 2059)', bb: 'Tri-level sync / black burst generator',
     tap: 'Tap any block to see what it does.',
@@ -83,7 +83,7 @@
     r_enc: 'الـ Encoders', r_stm: 'الستريمينغ', r_upl: 'الـ Uplink',
     auto: 'تلقائي', selRouter: 'حجم الراوتر', selMix: 'مداخل الميكسر', selMe: 'صفوف M/E', selMv: 'شاشات الـ Multiviewer',
     short: function (what, need) { return 'اختيارك لـ ' + what + ' أصغر من المقدّر (' + need + '). في مصادر ما رح تتسع.'; },
-    pdf: 'حفظ / طباعة PDF', mail: 'ابعتلي الخطة بالإيميل', mailSub: 'خطة استوديو',
+    pdf: 'حفظ / طباعة PDF', mail: 'ابعتلي الخطة بالإيميل', mailSub: 'خطة استوديو', toStm: 'احسب باندويث الستريمينغ ←',
     perNet: 'لكل شبكة (حمرا + زرقا)', coax: 'كابل coax',
     ptp: 'PTP grandmaster ×2 (SMPTE ST 2059)', bb: 'مولّد Tri-level sync / Black burst',
     tap: 'كبّس على أي جهاز لتعرف شو بيعمل.',
@@ -138,7 +138,7 @@
     stat('r-enc', T.r_enc) + stat('r-stm', T.r_stm) + stat('r-upl', T.r_upl) +
     '<p class="calc-warn" id="sp-ndi"></p><p class="calc-note">' + T.note + '</p>' +
     '<div class="sp-act"><a class="btn btn-primary" id="sp-wa" target="_blank" rel="noopener">' + T.wa + '</a>' +
-    '<a class="btn btn-ghost" id="sp-mail">' + T.mail + '</a><button type="button" class="btn btn-ghost" id="sp-pdf">' + T.pdf + '</button></div></div>';
+    '<a class="btn btn-ghost" id="sp-mail">' + T.mail + '</a><button type="button" class="btn btn-ghost" id="sp-pdf">' + T.pdf + '</button><a class="btn btn-ghost" id="sp-stm" href="#streaming">' + T.toStm + '</a></div></div>';
 
   function stat(id, label) { return '<div class="calc-stat"><small id="' + id + '-l">' + label + '</small><b id="' + id + '"></b><em id="' + id + '-n"></em></div>'; }
   function $(id) { return document.getElementById(id); }
@@ -321,6 +321,9 @@
   root.addEventListener('input', function () { calc(); track(); });
   root.addEventListener('change', calc);
   root.addEventListener('click', function (e) {
+    if (e.target.closest('#sp-stm') && window.StreamCalc) {
+      window.StreamCalc.set({ fmt: $('sp-fmt').value, dest: n('sp-st', 8), proto: 'rtmp' });
+    }
     if (e.target.closest('#sp-pdf')) {
       document.body.classList.add('pr-on'); root.classList.add('pr-target');
       var done = function () { document.body.classList.remove('pr-on'); root.classList.remove('pr-target'); window.removeEventListener('afterprint', done); };

@@ -257,6 +257,15 @@
     return t.join(' ');
   }
 
+  window.StreamCalc = {
+    set: function (o) {
+      if (o.fmt && FMT[o.fmt]) { $('st-f').value = o.fmt; $('st-c').value = FMT[o.fmt].h >= 2160 ? 'hevc' : 'h264'; }
+      if (o.dest != null) $('st-d').value = Math.max(1, o.dest);
+      if (o.proto && P[o.proto]) $('st-p').value = o.proto;
+      $('st-w').value = 'net'; $('st-m').value = 'cdn';
+      calc();
+    }
+  };
   root.addEventListener('input', function () { calc(); track(); });
   root.addEventListener('change', function () { calc(); track(); });
   root.addEventListener('click', function (e) {
