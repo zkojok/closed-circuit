@@ -739,3 +739,10 @@ section{padding:52px 0}
 .hero-photo{margin-top:28px}
 .trust{margin-top:34px}
 @media (max-width:900px){.hero{padding:48px 0 36px}section{padding:38px 0}.section-head{margin-bottom:24px}}
+
+/* Studio planner: manual overrides + action buttons */
+.sp-in label:nth-of-type(n+6){grid-column:span 1}
+.sp-act{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px}
+.sp-act .btn{cursor:pointer}
+@media(max-width:700px){.sp-in{grid-template-columns:repeat(2,1fr)}}
+@media print{body.pr-on .sp-act,body.pr-on .sp-hint{display:none!important}body.pr-on #studio-planner{color:#111}}

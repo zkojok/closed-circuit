@@ -36,6 +36,9 @@
     router: 'Video router', fabric: 'IP fabric', mixer: 'Vision mixer', mv: 'Multiviewer',
     link: 'Links', bw: 'Network load', ports: 'Switch ports', sync: 'Sync',
     inputs: 'inputs', me: 'M/E', screens: 'screens', windows: 'windows',
+    auto: 'Auto', selRouter: 'Router size', selMix: 'Mixer inputs', selMe: 'M/E rows', selMv: 'Multiviewer screens',
+    short: function (what, need) { return 'Your choice for ' + what + ' is smaller than the estimated need (' + need + '). Some sources will not fit.'; },
+    pdf: 'Save / print as PDF', mail: 'Email me this plan', mailSub: 'Studio plan',
     perNet: 'per network (red + blue)', coax: 'coax runs',
     ptp: 'PTP grandmaster ×2 (SMPTE ST 2059)', bb: 'Tri-level sync / black burst generator',
     tap: 'Tap any block to see what it does.',
@@ -71,6 +74,9 @@
     router: 'راوتر الفيديو', fabric: 'شبكة IP', mixer: 'الـ Vision Mixer', mv: 'Multiviewer',
     link: 'الوصلات', bw: 'حِمل الشبكة', ports: 'بورتات الـ Switch', sync: 'المزامنة',
     inputs: 'مدخل', me: 'M/E', screens: 'شاشة', windows: 'نافذة',
+    auto: 'تلقائي', selRouter: 'حجم الراوتر', selMix: 'مداخل الميكسر', selMe: 'صفوف M/E', selMv: 'شاشات الـ Multiviewer',
+    short: function (what, need) { return 'اختيارك لـ ' + what + ' أصغر من المقدّر (' + need + '). في مصادر ما رح تتسع.'; },
+    pdf: 'حفظ / طباعة PDF', mail: 'ابعتلي الخطة بالإيميل', mailSub: 'خطة استوديو',
     perNet: 'لكل شبكة (حمرا + زرقا)', coax: 'كابل coax',
     ptp: 'PTP grandmaster ×2 (SMPTE ST 2059)', bb: 'مولّد Tri-level sync / Black burst',
     tap: 'كبّس على أي جهاز لتعرف شو بيعمل.',
@@ -93,6 +99,9 @@
     }
   };
 
+  function opts(list, sfx) {
+    return '<option value="0">' + T.auto + '</option>' + list.map(function (v) { return '<option value="' + v + '">' + v + (sfx ? '×' + v : '') + '</option>'; }).join('');
+  }
   function num(id, label, v, max) {
     return '<label><span>' + label + '</span><input type="number" id="' + id + '" min="0" max="' + max + '" value="' + v + '"></label>';
   }
@@ -104,6 +113,10 @@
     '<button type="button" data-tr="sdi" class="on">' + T.sdi + '</button><button type="button" data-tr="ip">' + T.ip + '</button><button type="button" data-tr="ndi">' + T.ndi + '</button></div></div>' +
     '<div class="sp-seg" id="sp-nt" role="radiogroup" aria-label="' + T.ndiType + '"><span>' + T.ndiType + '</span><div>' +
     '<button type="button" data-nt="hb" class="on">HB</button><button type="button" data-nt="hx2">HX2</button><button type="button" data-nt="hx3">HX3</button></div></div>' +
+    '<label><span>' + T.selRouter + '</span><select id="sp-rt">' + opts([16, 32, 64, 96, 128, 144, 192, 256, 288, 576, 1152], 'x') + '</select></label>' +
+    '<label><span>' + T.selMix + '</span><select id="sp-mx">' + opts([8, 12, 16, 24, 32, 40, 48, 64, 80, 96], '') + '</select></label>' +
+    '<label><span>' + T.selMe + '</span><select id="sp-me">' + opts([1, 2, 3, 4], '') + '</select></label>' +
+    '<label><span>' + T.selMv + '</span><select id="sp-mvs">' + opts([1, 2, 3, 4, 5, 6], '') + '</select></label>' +
     '</div>' +
     '<div class="sp-flow"><div class="sp-scroll"><svg id="sp-svg" viewBox="0 0 980 400" role="img"></svg></div>' +
     '<p class="sp-hint">' + T.scroll + '</p>' +
@@ -111,7 +124,8 @@
     '<div class="sp-res">' +
     stat('r-router', T.router) + stat('r-mix', T.mixer) + stat('r-mv', T.mv) + stat('r-link', T.link) + stat('r-net', T.bw) + stat('r-sync', T.sync) +
     '<p class="calc-warn" id="sp-ndi"></p><p class="calc-note">' + T.note + '</p>' +
-    '<a class="btn btn-primary" id="sp-wa" target="_blank" rel="noopener">' + T.wa + '</a></div>';
+    '<div class="sp-act"><a class="btn btn-primary" id="sp-wa" target="_blank" rel="noopener">' + T.wa + '</a>' +
+    '<a class="btn btn-ghost" id="sp-mail">' + T.mail + '</a><button type="button" class="btn btn-ghost" id="sp-pdf">' + T.pdf + '</button></div></div>';
 
   function stat(id, label) { return '<div class="calc-stat"><small id="' + id + '-l">' + label + '</small><b id="' + id + '"></b><em id="' + id + '-n"></em></div>'; }
   function $(id) { return document.getElementById(id); }
@@ -189,15 +203,24 @@
     var cams = n('sp-cam', 40), srv = n('sp-srv', 16), gfx = n('sp-gfx', 8), ext = n('sp-ext', 24);
     var f = FMT[$('sp-fmt').value] || FMT['1080p50'];
 
-    var me = cams <= 6 ? 1 : cams <= 12 ? 2 : cams <= 24 ? 3 : 4;
+    var meAuto = cams <= 6 ? 1 : cams <= 12 ? 2 : cams <= 24 ? 3 : 4;
+    var me = n('sp-me', 4) || meAuto;
     var mixIn = cams + srv + gfx * 2 + ext;                    // graphics = fill + key
-    var mixSize = up([8, 12, 16, 24, 32, 40, 48, 64, 80, 96], mixIn * 1.25);
+    var mixAuto = up([8, 12, 16, 24, 32, 40, 48, 64, 80, 96], mixIn * 1.25);
+    var mixSize = n('sp-mx', 96) || mixAuto;
     var mixOut = 3 + 2 * me;                                   // PGM, PVW, clean + aux per M/E
     var sources = mixIn + mixOut + srv + 4;                    // + server playback outs, test/black/spare
     var mvWin = cams + srv + gfx + ext + 2;                    // + PGM, PVW
     var dests = mixSize + mvWin + srv + ext + 4;               // mixer ins, MV ins, records, returns, monitors
-    var routerN = up([16, 32, 64, 96, 128, 144, 192, 256, 288, 576, 1152], Math.max(sources, dests) * 1.25);
-    var mvScreens = Math.max(1, Math.ceil(mvWin / 16));
+    var routerNeed = Math.max(sources, dests);
+    var routerAuto = up([16, 32, 64, 96, 128, 144, 192, 256, 288, 576, 1152], routerNeed * 1.25);
+    var routerN = n('sp-rt', 1152) || routerAuto;
+    var mvAuto = Math.max(1, Math.ceil(mvWin / 16));
+    var mvScreens = n('sp-mvs', 6) || mvAuto;
+    var warns = [];
+    if (mixSize < mixIn) warns.push(T.short(T.selMix, mixIn));
+    if (tr === 'sdi' && routerN < routerNeed) warns.push(T.short(T.selRouter, routerNeed));
+    if (mvScreens * 16 < mvWin) warns.push(T.short(T.selMv, mvAuto));
 
     // IP: every sender stream once, every receiver subscription once
     var senders = sources, receivers = dests;
@@ -236,8 +259,12 @@
     r['r-sync'] = [T.sync, tr === 'ip' ? 'PTP' : tr === 'ndi' ? 'Frame sync' : 'Tri-level', tr === 'ip' ? T.ptp : tr === 'ndi' ? T.ndiSync : T.bb];
     var info = sel && tr === 'ndi' && sel === 'core' ? T.ndiCore : sel && tr === 'ndi' && sel === 'sync' ? T.ndiSyncN : sel ? T.n[sel] : null;
     $('sp-info').innerHTML = info ? '<b>' + info[0] + '</b> ' + info[1] : T.tap;
-    $('sp-ndi').style.display = tr === 'ndi' ? 'block' : 'none';
-    $('sp-ndi').textContent = T.ndiNote[nt];
+    var nm = tr === 'ndi' ? T.ndiNote[nt] : '';
+    var all = (nm ? [nm] : []).concat(warns).join('\n');
+    $('sp-ndi').style.display = all ? 'block' : 'none';
+    $('sp-ndi').style.whiteSpace = 'pre-line';
+    $('sp-ndi').textContent = all;
+    $('sp-rt').parentNode.style.display = tr === 'sdi' ? '' : 'none';
     $('sp-nt').style.display = tr === 'ndi' ? '' : 'none';
     Object.keys(r).forEach(function (k) {
       $(k + '-l').textContent = r[k][0]; $(k).textContent = r[k][1]; $(k + '-n').textContent = r[k][2];
@@ -248,6 +275,7 @@
       T.fmt + ': ' + f.label + ' | ' + T.tr + ': ' + (tr === 'ip' ? 'ST 2110' : tr === 'ndi' ? nd.name : 'SDI') + '\n' +
       Object.keys(r).map(function (k) { return r[k][0] + ': ' + r[k][1] + ' (' + r[k][2] + ')'; }).join('\n');
     $('sp-wa').href = 'https://wa.me/' + WA + '?text=' + encodeURIComponent(text);
+    $('sp-mail').href = 'mailto:?subject=' + encodeURIComponent(T.mailSub + ' | Closed Circuit') + '&body=' + encodeURIComponent(text + '\nhttps://closedcircuiteng.com/' + (EN ? 'en/' : '') + 'broadcast.html#planner');
   }
 
   function select(id) {
@@ -261,6 +289,11 @@
   root.addEventListener('input', function () { calc(); track(); });
   root.addEventListener('change', calc);
   root.addEventListener('click', function (e) {
+    if (e.target.closest('#sp-pdf')) {
+      document.body.classList.add('pr-on'); root.classList.add('pr-target');
+      var done = function () { document.body.classList.remove('pr-on'); root.classList.remove('pr-target'); window.removeEventListener('afterprint', done); };
+      window.addEventListener('afterprint', done); window.print(); track(); return;
+    }
     var t = e.target.closest('[data-nt]');
     if (t) {
       nt = t.getAttribute('data-nt');
