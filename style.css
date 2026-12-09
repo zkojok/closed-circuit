@@ -746,3 +746,6 @@ section{padding:52px 0}
 .sp-act .btn{cursor:pointer}
 @media(max-width:700px){.sp-in{grid-template-columns:repeat(2,1fr)}}
 @media print{body.pr-on .sp-act,body.pr-on .sp-hint{display:none!important}body.pr-on #studio-planner{color:#111}}
+.st-arch,.st-res .calc-note{grid-column:1/-1}
+.st-arch{line-height:1.8}
+@media(max-width:700px){.st-in{grid-template-columns:1fr 1fr}}
