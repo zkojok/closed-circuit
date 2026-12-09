@@ -36,6 +36,8 @@
     router: 'Video router', fabric: 'IP fabric', mixer: 'Vision mixer', mv: 'Multiviewer',
     link: 'Links', bw: 'Network load', ports: 'Switch ports', sync: 'Sync',
     inputs: 'inputs', me: 'M/E', screens: 'screens', windows: 'windows',
+    selStm: 'Streaming outputs', selUpl: 'Uplink', upSat: 'Satellite (SNG)', upFib: 'IP over fibre', upCel: 'Bonded cellular', upNone: 'None',
+    r_enc: 'Encoders', r_stm: 'Streaming', r_upl: 'Uplink',
     auto: 'Auto', selRouter: 'Router size', selMix: 'Mixer inputs', selMe: 'M/E rows', selMv: 'Multiviewer screens',
     short: function (what, need) { return 'Your choice for ' + what + ' is smaller than the estimated need (' + need + '). Some sources will not fit.'; },
     pdf: 'Save / print as PDF', mail: 'Email me this plan', mailSub: 'Studio plan',
@@ -57,7 +59,10 @@
       mix: ['Vision mixer', 'The director cuts between sources here. M/E rows let you build layers and effects at the same time.'],
       mv: ['Multiviewer', 'The monitor wall in the gallery: every source on screen, with tally and audio meters.'],
       rec: ['Recorders', 'Record the programme and the clean feed for archive and social media.'],
-      tx: ['Playout → TX', 'The final programme goes to transmission: satellite uplink, encoder, streaming or the station master control.']
+      tx: ['Playout → TX', 'The final programme leaves the studio here and goes to the encoders.'],
+      enc: ['Encoders', 'Turn the programme into compressed streams: H.264/HEVC for streaming platforms, and HEVC/DVB-S2 or SRT/RIST for the contribution link.'],
+      stm: ['Streaming', 'Live outputs to YouTube, Facebook, your own CDN or website. Usually RTMP or SRT, one stream per destination.'],
+      upl: ['Uplink', 'Sends the programme out of the building: satellite (SNG/teleport), IP over fibre, or bonded cellular.']
     }
   } : {
     cams: 'الكاميرات', srv: 'سيرفرات / إعادة', gfx: 'غرافيكس (CG)', ext: 'خطوط خارجية',
@@ -74,6 +79,8 @@
     router: 'راوتر الفيديو', fabric: 'شبكة IP', mixer: 'الـ Vision Mixer', mv: 'Multiviewer',
     link: 'الوصلات', bw: 'حِمل الشبكة', ports: 'بورتات الـ Switch', sync: 'المزامنة',
     inputs: 'مدخل', me: 'M/E', screens: 'شاشة', windows: 'نافذة',
+    selStm: 'مخارج الستريمينغ', selUpl: 'الـ Uplink', upSat: 'ساتلايت (SNG)', upFib: 'IP عالفايبر', upCel: 'شرائح خلوية مجمّعة', upNone: 'بدون',
+    r_enc: 'الـ Encoders', r_stm: 'الستريمينغ', r_upl: 'الـ Uplink',
     auto: 'تلقائي', selRouter: 'حجم الراوتر', selMix: 'مداخل الميكسر', selMe: 'صفوف M/E', selMv: 'شاشات الـ Multiviewer',
     short: function (what, need) { return 'اختيارك لـ ' + what + ' أصغر من المقدّر (' + need + '). في مصادر ما رح تتسع.'; },
     pdf: 'حفظ / طباعة PDF', mail: 'ابعتلي الخطة بالإيميل', mailSub: 'خطة استوديو',
@@ -95,7 +102,10 @@
       mix: ['الـ Vision Mixer', 'هون المخرج بيقطع بين المصادر. صفوف الـ M/E بتسمحلك تبني طبقات ومؤثرات بنفس الوقت.'],
       mv: ['Multiviewer', 'حيط الشاشات بغرفة التحكم: كل المصادر قدّامك مع التالي ومؤشرات الصوت.'],
       rec: ['التسجيل', 'تسجيل البرنامج والـ clean feed للأرشيف والسوشيال ميديا.'],
-      tx: ['Playout ← البث', 'البرنامج النهائي بيطلع عالبث: satellite uplink، encoder، ستريمينغ أو الـ master control بالمحطة.']
+      tx: ['Playout ← البث', 'هون بيطلع البرنامج النهائي من الاستوديو وبيروح عالـ Encoders.'],
+      enc: ['Encoders', 'بيحوّلوا البرنامج لستريمات مضغوطة: H.264/HEVC لمنصات الستريمينغ، وHEVC/DVB-S2 أو SRT/RIST لوصلة الإرسال.'],
+      stm: ['ستريمينغ', 'بث مباشر ليوتيوب وفيسبوك أو الـ CDN والموقع تبعك. غالباً RTMP أو SRT، وستريم لكل وجهة.'],
+      upl: ['Uplink الإرسال', 'بيطلّع البرنامج من المبنى: ساتلايت (SNG/تيليبورت)، IP عالفايبر، أو شرائح خلوية مجمّعة.']
     }
   };
 
@@ -117,12 +127,15 @@
     '<label><span>' + T.selMix + '</span><select id="sp-mx">' + opts([8, 12, 16, 24, 32, 40, 48, 64, 80, 96], '') + '</select></label>' +
     '<label><span>' + T.selMe + '</span><select id="sp-me">' + opts([1, 2, 3, 4], '') + '</select></label>' +
     '<label><span>' + T.selMv + '</span><select id="sp-mvs">' + opts([1, 2, 3, 4, 5, 6], '') + '</select></label>' +
+    '<label><span>' + T.selStm + '</span><select id="sp-st">' + [0, 1, 2, 3, 4, 6, 8].map(function (v) { return '<option value="' + v + '"' + (v === 2 ? ' selected' : '') + '>' + v + '</option>'; }).join('') + '</select></label>' +
+    '<label><span>' + T.selUpl + '</span><select id="sp-up"><option value="sat">' + T.upSat + '</option><option value="fib">' + T.upFib + '</option><option value="cel">' + T.upCel + '</option><option value="none">' + T.upNone + '</option></select></label>' +
     '</div>' +
-    '<div class="sp-flow"><div class="sp-scroll"><svg id="sp-svg" viewBox="0 0 980 400" role="img"></svg></div>' +
+    '<div class="sp-flow"><div class="sp-scroll"><svg id="sp-svg" viewBox="0 0 1370 400" role="img"></svg></div>' +
     '<p class="sp-hint">' + T.scroll + '</p>' +
     '<div class="sp-info" id="sp-info" aria-live="polite">' + T.tap + '</div></div>' +
     '<div class="sp-res">' +
     stat('r-router', T.router) + stat('r-mix', T.mixer) + stat('r-mv', T.mv) + stat('r-link', T.link) + stat('r-net', T.bw) + stat('r-sync', T.sync) +
+    stat('r-enc', T.r_enc) + stat('r-stm', T.r_stm) + stat('r-upl', T.r_upl) +
     '<p class="calc-warn" id="sp-ndi"></p><p class="calc-note">' + T.note + '</p>' +
     '<div class="sp-act"><a class="btn btn-primary" id="sp-wa" target="_blank" rel="noopener">' + T.wa + '</a>' +
     '<a class="btn btn-ghost" id="sp-mail">' + T.mail + '</a><button type="button" class="btn btn-ghost" id="sp-pdf">' + T.pdf + '</button></div></div>';
@@ -141,10 +154,11 @@
     ccu: [215, 30],
     core: [420, 165], sync: [420, 320],
     mix: [625, 70],
-    mv: [810, 165], rec: [810, 255], tx: [810, 345]
+    mv: [810, 165], rec: [810, 255], tx: [810, 345],
+    enc: [1000, 345], stm: [1190, 285], upl: [1190, 345]
   };
   var EDGES = [['cam', 'ccu'], ['ccu', 'core'], ['srv', 'core'], ['gfx', 'core'], ['ext', 'core'],
-    ['core', 'mix'], ['mix', 'core', 'ret'], ['core', 'mv'], ['core', 'rec'], ['core', 'tx'], ['sync', 'core', 'sync']];
+    ['core', 'mix'], ['mix', 'core', 'ret'], ['core', 'mv'], ['core', 'rec'], ['core', 'tx'], ['sync', 'core', 'sync'], ['tx', 'enc'], ['enc', 'stm'], ['enc', 'upl']];
 
   function el(tag, attrs, text) {
     var e = document.createElementNS(NS, tag);
@@ -167,6 +181,7 @@
     var g = el('g', { 'class': 'sp-edges' });
     EDGES.forEach(function (e) {
       var a, b, path;
+      if ((e[1] === 'enc' && !d.stm && d.up === 'none') || (e[1] === 'stm' && !d.stm) || (e[1] === 'upl' && d.up === 'none')) return;
       if (e[2] === 'ret') {            // mixer outputs back into the router
         a = anchor('mix', 'b'); b = anchor('core', 'r');
         path = 'M' + a[0] + ',' + a[1] + ' C' + a[0] + ',' + (b[1] + 5) + ' ' + (b[0] + 40) + ',' + b[1] + ' ' + b[0] + ',' + b[1];
@@ -190,6 +205,9 @@
 
     Object.keys(POS).forEach(function (id) {
       if (id === 'ccu' && !d.cams) return;
+      if (id === 'enc' && !d.stm && d.up === 'none') return;
+      if (id === 'stm' && !d.stm) return;
+      if (id === 'upl' && d.up === 'none') return;
       var p = POS[id];
       var node = el('g', { 'class': 'sp-node' + (id === 'core' ? ' core' : '') + (sel === id ? ' sel' : ''), tabindex: '0', role: 'button', 'data-id': id, transform: 'translate(' + p[0] + ',' + p[1] + ')' });
       node.appendChild(el('rect', { width: W, height: H, rx: 10 }));
@@ -235,6 +253,13 @@
     var ndiUplink = up([1, 10, 25, 40, 100], (mixSize + mixOut) * ndiRate * 1.25);   // mixer link, Gbps
     var fx = function (x) { return (Math.round(x * 10) / 10).toLocaleString('en'); };
     var coreLabel = tr === 'ip' ? 'Red / Blue · ' + fx(bwSend) + ' Gbps' : tr === 'ndi' ? nd.name + ' · ' + fx(ndiSend) + ' Gbps' : routerN + '×' + routerN + ' ' + f.sdi.replace(/-SDI.*/, '');
+    var stm = n('sp-st', 8), up_ = $('sp-up').value;
+    var big = $('sp-fmt').value === '2160p50';
+    var stmRate = big ? 20 : 8;                                   // Mbps per stream (H.264/HEVC, platform-grade)
+    var UP = { sat: [big ? 30 : 10, 'HEVC · DVB-S2'], fib: [big ? 60 : 25, 'HEVC · SRT/RIST'], cel: [big ? 25 : 10, 'HEVC · bonded 4G/5G'], none: [0, ''] };
+    var upRate = UP[up_][0];
+    var upLbl = up_ === 'none' ? '' : { sat: 'SNG', fib: 'Fibre', cel: 'Bonded' }[up_] + ' · ' + upRate + ' Mbps';
+    var encN = stm + (up_ === 'none' ? 0 : 1);
     var label = {
       cam: [T.n.cam[0], '× ' + cams + ' · ' + f.label.split(' ')[0]],
       ccu: [T.n.ccu[0], '× ' + cams],
@@ -246,9 +271,12 @@
       mix: [T.n.mix[0], mixSize + ' in · ' + me + ' M/E'],
       mv: [T.n.mv[0], mvWin + ' win · ' + mvScreens + ' scr'],
       rec: [T.n.rec[0], 'PGM + clean'],
-      tx: [T.n.tx[0], 'TX / SNG / web']
+      tx: [T.n.tx[0], 'PGM → encode'],
+      enc: [T.n.enc[0], '× ' + encN],
+      stm: [T.n.stm[0], stm + ' × ' + stmRate + ' Mbps'],
+      upl: [T.n.upl[0], upLbl]
     };
-    draw({ cams: cams, label: label, coreLabel: coreLabel });
+    draw({ cams: cams, label: label, coreLabel: coreLabel, stm: stm, up: up_ });
 
     var r = {};
     r['r-router'] = tr === 'ip' ? [T.fabric, 'Red + Blue', 'SMPTE ST 2022-7'] : tr === 'ndi' ? [T.ndiNet, ndiPort + ' · uplink ' + ndiUplink + 'G', nd.name + ' · IGMP · QoS · VLAN'] : [T.router, routerN + '×' + routerN, f.sdi];
@@ -256,6 +284,9 @@
     r['r-mv'] = [T.mv, mvScreens + ' ' + (EN && mvScreens === 1 ? 'screen' : T.screens), mvWin + ' ' + T.windows];
     r['r-link'] = tr === 'ndi' ? [T.ports, endpoints + ' × ' + ndiPort, 'mixer ' + ndiUplink + 'G'] : tr === 'ip' ? [T.ports, endpoints + ' × ' + portSpeed, T.perNet + ' · mixer ' + mixPorts + ' × 100G'] : [T.link, f.sdi, '~' + (sources + dests) + ' ' + T.coax];
     r['r-net'] = tr === 'ndi' ? [T.bw, fx(ndiSend) + ' Gbps', fx(ndiRate * 1000) + ' Mbps × ' + senders + ' streams · ST 2110: ' + fx(bwSend) + ' Gbps'] : tr === 'ip' ? [T.bw, fx(bwSend) + ' Gbps', fx(f.gbps) + ' Gbps × ' + senders + ' streams · fabric ' + fx(bwTotal) + ' Gbps'] : [T.bw, '—', 'ST 2110: ' + fx(bwSend) + ' Gbps'];
+    r['r-enc'] = [T.r_enc, encN + (EN ? ' encoders' : ' encoder'), (stm ? stm + ' × ' + (big ? 'HEVC' : 'H.264') + (up_ !== 'none' ? ' + 1 × ' + UP[up_][1].split(' · ')[0] : '') : UP[up_][1])];
+    r['r-stm'] = [T.r_stm, stm ? stm * stmRate + ' Mbps' : '—', stm ? stm + ' × ' + stmRate + ' Mbps · ' + (EN ? 'upload needed' : 'upload مطلوب') : T.upNone];
+    r['r-upl'] = [T.r_upl, up_ === 'none' ? '—' : upRate + ' Mbps', up_ === 'none' ? T.upNone : UP[up_][1]];
     r['r-sync'] = [T.sync, tr === 'ip' ? 'PTP' : tr === 'ndi' ? 'Frame sync' : 'Tri-level', tr === 'ip' ? T.ptp : tr === 'ndi' ? T.ndiSync : T.bb];
     var info = sel && tr === 'ndi' && sel === 'core' ? T.ndiCore : sel && tr === 'ndi' && sel === 'sync' ? T.ndiSyncN : sel ? T.n[sel] : null;
     $('sp-info').innerHTML = info ? '<b>' + info[0] + '</b> ' + info[1] : T.tap;
@@ -272,6 +303,7 @@
 
     var text = T.msg +
       T.cams + ': ' + cams + ' | ' + T.srv + ': ' + srv + ' | ' + T.gfx + ': ' + gfx + ' | ' + T.ext + ': ' + ext + '\n' +
+      T.selStm + ': ' + stm + ' | ' + T.selUpl + ': ' + $('sp-up').options[$('sp-up').selectedIndex].text + '\n' +
       T.fmt + ': ' + f.label + ' | ' + T.tr + ': ' + (tr === 'ip' ? 'ST 2110' : tr === 'ndi' ? nd.name : 'SDI') + '\n' +
       Object.keys(r).map(function (k) { return r[k][0] + ': ' + r[k][1] + ' (' + r[k][2] + ')'; }).join('\n');
     $('sp-wa').href = 'https://wa.me/' + WA + '?text=' + encodeURIComponent(text);
