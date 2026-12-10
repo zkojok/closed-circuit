@@ -112,3 +112,22 @@ document.querySelectorAll('form.lead-form').forEach(function (form) {
     });
   });
 });
+
+// announcement bar: one item at a time, pausable, still when the visitor prefers less motion
+(function () {
+  var bar = document.getElementById('annc'); if (!bar) return;
+  var it = bar.querySelectorAll('.annc-i'), pp = document.getElementById('annc-pp'), i = 0, timer = null;
+  var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, paused = still;
+  function go(n) { it[i].classList.remove('on'); i = (n + it.length) % it.length; it[i].classList.add('on'); }
+  function tick() { clearInterval(timer); if (!paused && it.length > 1) timer = setInterval(function () { go(i + 1); }, 6000); }
+  function label() { pp.textContent = paused ? '▶' : '❚❚'; pp.setAttribute('aria-label', paused ? pp.dataset.play : pp.dataset.pause); }
+  document.getElementById('annc-prev').onclick = function () { go(i - 1); tick(); };
+  document.getElementById('annc-next').onclick = function () { go(i + 1); tick(); };
+  pp.onclick = function () { paused = !paused; label(); tick(); };
+  bar.addEventListener('mouseenter', function () { clearInterval(timer); });
+  bar.addEventListener('mouseleave', tick);
+  bar.addEventListener('focusin', function () { clearInterval(timer); });
+  bar.addEventListener('focusout', tick);
+  it.forEach(function (a) { a.addEventListener('click', function () { if (typeof gtag === 'function') gtag('event', 'news_click', { href: a.getAttribute('href') }); }); });
+  label(); tick();
+})();

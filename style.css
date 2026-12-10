@@ -749,3 +749,26 @@ section{padding:52px 0}
 .st-arch,.st-res .calc-note{grid-column:1/-1}
 .st-arch{line-height:1.8}
 @media(max-width:700px){.st-in{grid-template-columns:1fr 1fr}}
+
+/* announcement bar + "what's new" cards */
+.annc{background:linear-gradient(90deg,#1b2a10,#16200e);border-bottom:1px solid #2f4617;font-size:.95rem}
+.annc-in{display:flex;align-items:center;gap:12px;padding:8px 0;min-height:46px}
+.annc-tag{flex:none;background:var(--grad);color:#14181C;font-weight:800;font-size:.78rem;padding:2px 10px;border-radius:999px;box-shadow:0 2px 0 #5d8a12}
+.annc-list{position:relative;flex:1;min-width:0;display:grid}
+.annc-i{grid-area:1/1;opacity:0;visibility:hidden;transition:opacity .45s;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.annc-i.on{opacity:1;visibility:visible}
+.annc-i b{color:var(--cyan);margin-inline-start:6px}
+.annc-i:hover b{text-decoration:underline}
+.annc-ctl{flex:none;display:flex;gap:4px}
+.annc-b{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);cursor:pointer;font-size:.8rem;line-height:1;padding:0}
+.annc-b:hover{border-color:var(--cyan);color:var(--text)}
+@media(max-width:640px){.annc-i{white-space:normal;font-size:.88rem;line-height:1.4}.annc-in{align-items:flex-start}.annc-ctl{display:none}}
+.news-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.news-card{display:flex;flex-direction:column;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;transition:transform .2s,border-color .2s}
+.news-card:hover{transform:translateY(-3px);border-color:var(--cyan)}
+.news-meta{display:flex;justify-content:space-between;align-items:center;font-size:.82rem;color:var(--muted)}
+.news-meta em{font-style:normal;color:var(--cyan);border:1px solid var(--line);border-radius:999px;padding:0 10px}
+.news-card h3{font-size:1.05rem;line-height:1.6;margin:0}
+.news-go{margin-top:auto;color:var(--cyan);font-weight:700;font-size:.92rem}
+@media(max-width:860px){.news-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.annc-i{transition:none}.news-card{transition:none}}
