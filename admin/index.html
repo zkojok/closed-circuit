@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>لوحة التعديل | Closed Circuit</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Tahoma,"Segoe UI",sans-serif;background:#101418;color:#F4F6F2}
+header{position:sticky;top:0;z-index:5;background:#14181C;border-bottom:1px solid #2A333B;padding:10px 14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+header b{color:#B5F23D;font-size:1.05rem}
+select,input,button{font:inherit;border-radius:10px;border:1px solid #2A333B;background:#1A2026;color:#F4F6F2;padding:8px 10px}
+button{cursor:pointer;font-weight:700}
+.go{background:linear-gradient(135deg,#B5F23D,#8FD41F);color:#14181C;border:0;box-shadow:0 3px 0 #5d8a12}
+.go:disabled{opacity:.45;box-shadow:none;cursor:default}
+.sp{flex:1}
+#msg{padding:8px 14px;font-size:.92rem;min-height:36px}
+#msg.err{color:#ff8b7a}#msg.ok{color:#B5F23D}
+#setup{max-width:640px;margin:28px auto;padding:0 16px;line-height:1.9}
+#setup ol{padding-inline-start:22px}
+#setup code{background:#1A2026;padding:1px 6px;border-radius:6px;direction:ltr;unicode-bidi:isolate}
+#setup input{width:100%;direction:ltr;margin:8px 0}
+iframe{width:100%;height:calc(100vh - 118px);border:0;background:#fff;display:block}
+.tools{display:flex;gap:8px;flex-wrap:wrap;padding:0 14px 8px;align-items:center;font-size:.9rem;color:#9AA5A0}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <b>لوحة التعديل</b>
+  <select id="page" aria-label="الصفحة"></select>
+  <button id="load" type="button">افتح الصفحة</button>
+  <span class="sp"></span>
+  <button id="save" class="go" type="button" disabled>حفظ ونشر</button>
+  <button id="logout" type="button" title="امسح المفتاح من هالجهاز">خروج</button>
+</header>
+<div id="msg" role="status"></div>
+
+<section id="setup" class="hide">
+  <h2>أول مرة: اربط حسابك</h2>
+  <p>اللوحة بتعدّل ملفات الموقع على GitHub بإسمك. محتاجة مفتاح وصول (Token) بتعمله مرة وحدة، وبينحفظ على هالجهاز بس، ما بيروح لأي مكان تاني غير GitHub.</p>
+  <ol>
+    <li>افتح <code>github.com/settings/personal-access-tokens/new</code></li>
+    <li>الاسم: <code>site-editor</code>، والمدة: سنة.</li>
+    <li>Repository access ← <b>Only select repositories</b> ← <code>closed-circuit</code></li>
+    <li>Permissions ← Repository permissions ← <b>Contents: Read and write</b></li>
+    <li>اضغط Generate token وانسخه، والصقه هون:</li>
+  </ol>
+  <input id="tok" type="password" placeholder="github_pat_…" autocomplete="off">
+  <button id="tok-ok" class="go" type="button">حفظ المفتاح</button>
+</section>
+
+<section id="ed" class="hide">
+  <div class="tools">
+    <span>اضغط على أي نص بالصفحة وعدّله مباشرة. الروابط والأزرار ما بتفتح هون.</span>
+    <span class="sp"></span>
+    <label>صورة جديدة: <input id="img" type="file" accept="image/*"></label>
+  </div>
+  <iframe id="fr" title="معاينة الصفحة"></iframe>
+</section>
+
+<script>
+(function () {
+  var REPO = 'zkojok/closed-circuit', BRANCH = 'main', SITE = 'https://closedcircuiteng.com/';
+  var PAGES = [
+    ['index.html', 'الرئيسية (عربي)'], ['en/index.html', 'Home (English)'],
+    ['about.html', 'من نحن'], ['en/about.html', 'About'],
+    ['energy.html', 'الطاقة'], ['en/energy.html', 'Energy'],
+    ['home-assistant.html', 'المنزل الذكي'], ['en/home-assistant.html', 'Smart home'],
+    ['broadcast.html', 'البث والاستوديو'], ['en/broadcast.html', 'Broadcast'],
+    ['sales.html', 'المبيعات'], ['en/sales.html', 'Sales'],
+    ['faq.html', 'أسئلة شائعة'], ['en/faq.html', 'FAQ'],
+    ['support.html', 'الدعم'], ['en/support.html', 'Support'],
+    ['tools.html', 'الأدوات'], ['en/tools.html', 'Tools'],
+    ['calculators.html', 'الحاسبات'], ['en/calculators.html', 'Calculators']
+  ];
+  var SEL = 'h1,h2,h3,h4,h5,h6,p,li,summary,td,th,label,figcaption,blockquote,dt,dd,small,strong,b,em,span,a,button,div';
+  var $ = function (i) { return document.getElementById(i); };
+  var cur = null, origHtml = '';
+
+  function say(t, c) { $('msg').textContent = t || ''; $('msg').className = c || ''; }
+  function tok() { return localStorage.getItem('cc_admin_tok') || ''; }
+  function u8(s) { return btoa(unescape(encodeURIComponent(s))); }
+  function d8(b) { return decodeURIComponent(escape(atob(b.replace(/\s/g, '')))); }
+  function api(path, opt) {
+    opt = opt || {};
+    opt.headers = Object.assign({ Authorization: 'Bearer ' + tok(), Accept: 'application/vnd.github+json' }, opt.headers || {});
+    return fetch('https://api.github.com/repos/' + REPO + '/contents/' + path, opt).then(function (r) {
+      return r.json().then(function (j) { if (!r.ok) throw new Error(j.message || r.status); return j; });
+    });
+  }
+
+  PAGES.forEach(function (p) { var o = document.createElement('option'); o.value = p[0]; o.textContent = p[1]; $('page').appendChild(o); });
+
+  function show() {
+    var has = !!tok();
+    $('setup').classList.toggle('hide', has);
+    $('ed').classList.toggle('hide', !has);
+    ['page', 'load', 'logout'].forEach(function (i) { $(i).classList.toggle('hide', !has); });
+    $('save').classList.toggle('hide', !has);
+    if (!has) say('');
+  }
+  $('tok-ok').onclick = function () {
+    var v = $('tok').value.trim();
+    if (v.length < 20) { say('المفتاح غير صحيح', 'err'); return; }
+    localStorage.setItem('cc_admin_tok', v); $('tok').value = ''; show(); say('تم. اختار صفحة واضغط "افتح الصفحة".', 'ok');
+  };
+  $('logout').onclick = function () { localStorage.removeItem('cc_admin_tok'); cur = null; $('fr').srcdoc = ''; $('save').disabled = true; show(); };
+
+  // Elements that directly hold text (not just wrappers of other blocks) are the editable ones
+  function cands(doc) {
+    return Array.prototype.filter.call(doc.body.querySelectorAll(SEL), function (e) {
+      if (e.closest('script,style,svg,noscript,select,textarea')) return false;
+      return Array.prototype.some.call(e.childNodes, function (n) { return n.nodeType === 3 && n.nodeValue.trim().length > 0; });
+    });
+  }
+
+  $('load').onclick = function () {
+    var path = $('page').value;
+    say('عم فتح الصفحة…');
+    api(path + '?ref=' + BRANCH).then(function (j) {
+      origHtml = d8(j.content); cur = { path: path, sha: j.sha };
+      var d = new DOMParser().parseFromString(origHtml, 'text/html');
+      d.querySelectorAll('script,noscript').forEach(function (s) { s.remove(); });
+      var base = d.createElement('base'); base.href = SITE + (path.indexOf('/') > -1 ? path.slice(0, path.lastIndexOf('/') + 1) : ''); d.head.insertBefore(base, d.head.firstChild);
+      var st = d.createElement('style');
+      st.textContent = '[data-ce]{outline:1px dashed transparent;transition:outline-color .15s;cursor:text}[data-ce]:hover{outline-color:rgba(181,242,61,.7)}[data-ce]:focus{outline:2px solid #B5F23D;background:rgba(181,242,61,.08)}[data-dirty]{outline:2px solid #FBBF24!important}.reveal,.rv,[data-aos]{opacity:1!important;transform:none!important}';
+      d.head.appendChild(st);
+      cands(d).forEach(function (e, i) { e.setAttribute('data-ce', i); e.setAttribute('contenteditable', 'true'); e.setAttribute('spellcheck', 'false'); });
+      var fr = $('fr');
+      fr.onload = function () {
+        var w = fr.contentWindow, doc = fr.contentDocument;
+        doc.addEventListener('click', function (e) { if (e.target.closest('a,button')) e.preventDefault(); }, true);
+        doc.addEventListener('submit', function (e) { e.preventDefault(); }, true);
+        doc.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); doc.execCommand('insertLineBreak'); } });
+        doc.addEventListener('paste', function (e) { e.preventDefault(); var t = (e.clipboardData || w.clipboardData).getData('text/plain'); doc.execCommand('insertText', false, t); });
+        doc.addEventListener('input', function (e) { var t = e.target.closest('[data-ce]'); if (t) t.setAttribute('data-dirty', '1'); $('save').disabled = false; });
+      };
+      fr.srcdoc = '<!DOCTYPE html>' + d.documentElement.outerHTML;
+      $('save').disabled = true; say('جاهزة: ' + path + '. اضغط على النص وعدّل.', 'ok');
+    }).catch(function (e) { say('ما قدرت أفتح الصفحة: ' + e.message, 'err'); });
+  };
+
+  $('save').onclick = function () {
+    if (!cur) return;
+    var fd = $('fr').contentDocument;
+    var od = new DOMParser().parseFromString(origHtml, 'text/html');
+    var oc = cands(od), changed = 0;
+    // the iframe copy had <script> removed before indexing, so indices match the original candidates
+    fd.querySelectorAll('[data-ce]').forEach(function (e) {
+      var o = oc[+e.getAttribute('data-ce')]; if (!o) return;
+      var clone = e.cloneNode(true); clone.removeAttribute('data-ce'); clone.removeAttribute('contenteditable'); clone.removeAttribute('spellcheck'); clone.removeAttribute('data-dirty');
+      clone.querySelectorAll('[data-ce]').forEach(function (x) { x.removeAttribute('data-ce'); x.removeAttribute('contenteditable'); x.removeAttribute('spellcheck'); x.removeAttribute('data-dirty'); });
+      if (o.innerHTML !== clone.innerHTML) { o.innerHTML = clone.innerHTML; changed++; }
+    });
+    if (!changed) { say('ما في تعديلات للحفظ.'); return; }
+    if (!confirm('بدك تنشر ' + changed + ' تعديل على ' + cur.path + '؟')) return;
+    var out = '<!DOCTYPE html>\n' + od.documentElement.outerHTML + '\n';
+    $('save').disabled = true; say('عم أنشر…');
+    api(cur.path, { method: 'PUT', body: JSON.stringify({ message: 'Edit ' + cur.path + ' from admin', content: u8(out), sha: cur.sha, branch: BRANCH }) })
+      .then(function (j) { cur.sha = j.content.sha; origHtml = out; $('fr').contentDocument.querySelectorAll('[data-dirty]').forEach(function (x) { x.removeAttribute('data-dirty'); }); say('تم النشر. بعد دقيقة اعمل Ctrl+Shift+R عالموقع.', 'ok'); })
+      .catch(function (e) { $('save').disabled = false; say('فشل الحفظ: ' + e.message, 'err'); });
+  };
+
+  $('img').onchange = function () {
+    var f = this.files[0]; if (!f) return;
+    if (f.size > 1500000) { say('الصورة كبيرة (' + Math.round(f.size / 1000) + ' KB). صغّرها لأقل من 1.5 MB.', 'err'); return; }
+    var name = f.name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-');
+    var rd = new FileReader();
+    rd.onload = function () {
+      var b64 = rd.result.split(',')[1];
+      say('عم أرفع ' + name + '…');
+      api('img/' + name, { method: 'PUT', body: JSON.stringify({ message: 'Add image ' + name + ' from admin', content: b64, branch: BRANCH }) })
+        .then(function () { say('انرفعت. العنوان: ' + SITE + 'img/' + name, 'ok'); })
+        .catch(function (e) { say('فشل الرفع: ' + e.message + ' (إذا الاسم موجود، غيّر اسم الملف)', 'err'); });
+    };
+    rd.readAsDataURL(f);
+  };
+  show();
+})();
+</script>
+</body>
+</html>
