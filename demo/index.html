@@ -138,7 +138,7 @@ const T = {
       "خليك كابس TALK لتحكي، أو كبسة سريعة لتثبّته، وLISTEN لتسمع قناة. الانتركوم بعده تحت التجربة."],
     steps: ["منختار المصدر التالي على PREVIEW.", "CUT بيحطه عالهوا.", "منضيف لاير الخبر العاجل فوقه.", "منوصّل بث تاني على EXT 1 من الراوتر.", "وكبسة المكسر صار عليها الاسم الجديد.", "كل أجهزتك على شاشة حالة وحدة.", "وبتحكي مع المخرج من نفس الشاشة."] }
 };
-let lang = "ar", tab = 0, pgm = 0, pvw = 1, busy = false, tour = 0;
+let lang = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "ar", tab = 0, pgm = 0, pvw = 1, busy = false, tour = 0;
 
 const FEEDS = ["Studio A", "Field Camera", "Satellite 1", "Playout", "Remote Guest", "Weather Desk"];
 const route = { "EXT 1": 1, "EXT 2": 2, "MONITOR WALL": 0, "RECORDER": 3 };
