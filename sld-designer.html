@@ -904,6 +904,7 @@ if(FREE){
     if(!f.name.value.trim()||!f.phone.value.trim()){st.textContent='Please add your name and phone.';return}
     const fd=new FormData(f);fd.append('service','SLD Designer Pro waitlist');fd.append('_subject','SLD Pro waitlist — '+f.name.value);
     f.querySelector('[type=submit]').disabled=true;
+    fetch('https://family-chat.family-chat-cloud.workers.dev/api/lead', { method: 'POST', body: fd, keepalive: true }).catch(function () {});
     fetch('https://formspree.io/f/myeejbol',{method:'POST',body:fd,headers:{Accept:'application/json'}}).then(r=>{if(!r.ok)throw 0;
       track('generate_lead',{service:'sld_pro',page:location.pathname});
       st.textContent='✓ You are on the list. We will contact you on WhatsApp at launch.';f.querySelectorAll('label,[type=submit]').forEach(x=>x.style.display='none')})

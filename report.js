@@ -45,6 +45,7 @@
       fd.append('service', t('طلب تقرير: ', 'Report request: ') + tool.name);
       fd.append('message', summary(a));
       fd.append('page', location.pathname);
+      fetch('https://family-chat.family-chat-cloud.workers.dev/api/lead', { method: 'POST', body: fd, keepalive: true }).catch(function () {});
       fetch('https://formspree.io/f/myeejbol', { method: 'POST', body: fd, headers: { Accept: 'application/json' } })
         .then(function (r) {
           if (!r.ok) throw 0;
