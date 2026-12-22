@@ -91,6 +91,9 @@ document.querySelectorAll('form.lead-form').forEach(function (form) {
       setTimeout(function () { window.location.href = ENE; }, 1500);
     }
 
+    // the same request also rings the owner's phone; if this fails, the email below still goes
+    fetch('https://family-chat.family-chat-cloud.workers.dev/api/lead', { method: 'POST', body: data, keepalive: true }).catch(function () {});
+
     fetch(form.action, {
       method: 'POST',
       body: data,
